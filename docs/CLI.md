@@ -1,0 +1,238 @@
+# Sunset Douyin CLI (`sunset-douyin`)
+
+[安装指南](../INSTALL.md) covers installation on Linux arm64/x64, checksum verification and optional activation.
+
+Installation runs locally. The CLI includes the default service base URL. By default, an AI installer stops after installation without checking, activating or replacing a License. To activate, run `sunset-douyin license <key> [--json]` with one `dyk_...` argument, `sunset-douyin license --stdin [--json]` with one Key line from a private input source and explicit authorization, or `sunset-douyin license --prompt [--json]` on an interactive terminal, where the user enters the Key with echo disabled. Use `--base-url` only to override the built-in service address. `--prompt` rejects redirected stdin with a usage error before reading any input or making a request. No-argument `license` checks never prompt.
+
+`sunset-douyin license [--open] [--json]` (no positional argument) reads the saved Key for the selected service URL and calls `GET /api/douyin/license/check` with it. When no valid Key is saved, it makes the same request anonymously and prints the purchase page returned by the server. The output includes the License ID, state, owner email, expiry or pending days, seven-day retention cutoff, `canRenew`, `needsReactivation` and `purchaseUrl`. `--open` validates that URL (absolute HTTPS or a loopback HTTP purchase page, with no UserInfo or `dyk_` secret) and opens it through `ProcessStartInfo` and `ArgumentList`; it fails loudly when the URL is missing or invalid. `sunset-douyin license renew [<renewal-key>] [--stdin] [--json]` renews the saved License with another unactivated Key and never replaces the saved Key; `sunset-douyin license reactivate [--json]` reuses the saved Key to activate a License whose prior instance ended. When renewal returns state `unactivated`, run `license reactivate`.
+
+The first valid activation provisions the dedicated browser. The CLI sends one `POST /api/douyin/license/activate` with `{}` and waits for the server to finish preparation. Only an HTTP 200 response with state `active` saves the Key for this service URL. After a timeout, retry with the same Key and URL. Business commands send the saved Key directly in the `Authorization: LicenseKey <key>` header to the same service, including for polling, QR downloads, cancellation and uploads. The CLI does not follow redirects. Its license requests are validated against the response invariants and never echo a Key. Update the CLI and API together.
+
+The CLI stores the Key as plaintext next to the `sunset-douyin` executable as `sunset-douyin-<service-hash>.key` on Linux (arm64/x64). The executable directory must be owned by the current user and not writable by group or others; the file is owner-readable and writable (`0600`). The filename hash is the lowercase SHA-256 digest of the normalized service address. Keep the key file out of shared storage and logs. The former `~/.config/sunset-douyin/licenses/` files are not read automatically. Moving the executable away from its key file or upgrading into a different executable directory requires activating once with the same Key and service URL; activating an already active License does not create another instance.
+
+Signing in to Douyin is a separate `auth login` operation. A perpetual License does not guarantee a permanent Douyin session.
+
+## Hosted browser routing
+
+Upgrade the CLI, Index and Browser together. Works and comment commands are self-contained without `video.query` or `--for-comments` / `--manage`. Index binds each License to one private Browser. Multiple machines may share the same reusable Key and account. Only one operation can run at a time. There is no client-side container selector. A page cursor must come from the retained result for the same account, instance, work and parent comment. If the binding or session expires, start at the first page. A timeout or unknown write outcome requires checking the site before deciding whether to submit again.
+
+Command-line client for the `/api/douyin` creator endpoints (`auth`, `guide`, `video`, `comment`).
+The CLI supports QR login, listing works, publishing, editing and deleting videos, and listing, publishing, replying to, and deleting comments.
+
+## Global Options
+
+Global flags are accepted either before or after command/subcommand names:
+
+- `--base-url <url>` overrides the built-in service address. For local Index development, the default local endpoint is `http://127.0.0.1:5080`. Port `6080` serves the identity service (IDS).
+- `--json`: Output JSON to `stdout` (stage transitions and QR save path still go to `stderr`)
+- `-h`, `--help`: Show help
+
+## 抖音指数 · 创作指南
+
+每条 `sunset-douyin guide <module>` 命令只提交所选查询。各项准备工作由用户分别执行，缺少数据时命令直接报错。相关查询使用同一个 Browser 页面，空闲 1 分钟或页面创建满 3 分钟后，需重新查询所需的领域、日期和榜单。
+
+1. 运行 `guide domains`，按官网顺序查看领域名称和标签 ID。将完整名称传给 `--domain`，省略时使用首项。实际名称和 ID 见 `data.filters.domain` 与 `data.filters.tag_id`。
+2. 内容榜单和报表先运行 `guide dates`，查看最近可用的日报、周报、月报和最早周报日期。视频榜单和视频分析使用 `guide dates --scope video`。
+3. 查询关键词相关视频或分析时，先运行 `guide keywords`，用同一领域、时段和日期下当前返回页中唯一匹配的关键词。刷新领域或内容日历后需重查榜单。分析前还需分别运行 `guide dates --scope keyword` 和 `guide dates --scope keyword-start --keyword '<同榜关键词>'`。后者查询该词的最早可用日期。
+
+`guide domains --json` 在 `data.domains` 返回名称数组，在 `data.domainTags` 中按相同顺序返回 `tagName` 和字符串 `tagId`。如果列表缺失、重复或两组数据不一致，命令会报错。
+
+各模块的 `--json` 输出均为 `{"module":"…","data":{…}}`，保留报表的空数组和缺失指标。
+
+| 页面 | 命令模块 | 选项 |
+| --- | --- | --- |
+| 领域 | `domains` | 无 |
+| 日期 | `dates` | 默认内容日历，可选 `--scope video`、`--scope keyword` 或 `--scope keyword-start --keyword <关键词>` |
+| 创意洞察 | `keywords`, `topics`, `videos` | `--domain`、`--period`；周榜可给 `--date`，三个榜单均可用 `--page 1..5`（每页 10 行） |
+| 热门关键词下钻 | `keyword-analysis`, `keyword-videos` | 选中排名行的 `--keyword`，配合同榜单的领域和时间 |
+| 热门视频下钻 | `video-analysis` | 使用当前榜单返回的 `--rank 1..50`，携带同一领域、时段和排序 |
+| 热门话题下钻 | `topic-analysis`, `topic-videos` | 使用同榜的话题名称 `--topic`、领域和时间 |
+| 内容生产 | `production-trend` | `--domain`，可同时给 `--start-date`、`--date` |
+| 内容消费 | `consume-trend`, `interaction-trend` | 同上 |
+| 创作时长 | `duration` | `--domain` 与周报日期；返回各时长分档及页面提供的指标 |
+| 画像 | `producer-portrait`, `consumer-portrait` | `--domain` 与月报日期；同一响应包含年龄、性别等画像维度 |
+
+```bash
+sunset-douyin guide domains
+sunset-douyin guide dates --json
+sunset-douyin guide keywords --domain 旅行 --period 3d --page 2
+
+# 将下列变量替换为上一步返回的完整关键词
+WORD='<同榜关键词>'
+sunset-douyin guide keyword-videos --domain 旅行 --period 3d --keyword "$WORD" --json
+sunset-douyin guide dates --scope keyword
+sunset-douyin guide dates --scope keyword-start --keyword "$WORD"
+sunset-douyin guide keyword-analysis --domain 旅行 --period 3d --keyword "$WORD" --json
+
+sunset-douyin guide dates --scope video
+sunset-douyin guide videos --domain 游戏 --sort like-count
+sunset-douyin guide video-analysis --domain 游戏 --sort like-count --rank 3 --json
+```
+
+| 榜单 | `--sort` 可选值（按官网指标） |
+| --- | --- |
+| 关键词 | `index` 综合指数、`search-index` 搜索指数、`video-count` 视频量 |
+| 话题 | `index` 话题指数、`post-count` 投稿量、`play-count` 播放量、`like-count` 点赞量 |
+| 视频 | `index` 视频指数、`play-count` 播放量、`like-count` 点赞量、`comment-count` 评论量 |
+
+三个分析命令在 `data.url` 返回与所选榜单记录匹配的官方报告链接。关键词和话题按完整名称匹配唯一记录。关键词榜按所选指标排序后分页。话题榜使用对应指标请求官网排名，相关视频最多返回同一话题中的前 10 项。
+
+视频指数和评论量沿用官网原榜。官网的播放量、点赞量筛选会返回仍按指数排列的视频。对 `videos` 和 `video-analysis` 的 `play-count`、`like-count`，节点在官网返回的最多 50 条视频内按展示值降序排列，再分页或定位排名。展示值中的 `w` 表示万，`+` 表示下限，数值相同时沿用官网行序。结果保留原始显示单位，排名仅适用于这批样本。比如上例的 `--rank 3` 表示游戏领域本批视频中点赞展示值排第 3 的作品。指定周报日期时，榜单和下钻须使用同一个 `--date`。
+
+| 命令 | 回执内容 |
+| --- | --- |
+| `keyword-analysis` | `data.keyword` 标识选中的关键词。`data.summary.series[]` 按官网图表顺序列出搜索指数、综合指数的可用序列，保留平均值（`average`）、同比（`yearOverYear`）和环比（`monthOverMonth`）的显示单位。缺少的百分比为 `null`，没有可用指标时 `data.summary` 为 `null`。 |
+| `topic-analysis` | `data.topic_id` 是所选榜单行对应的公开话题 ID，可通过 `data.url` 打开话题报告。 |
+| `video-analysis` | `data.video_id` 是所选排名对应的公开视频 ID 字符串，`data.title` 是该行标题。 |
+
+`videos`、`video-analysis` 和 `keyword-analysis` 在浏览器内使用官网报表客户端。视频分析直接从对应排名记录取出作品 ID 和标题。热词分析使用先前榜单中唯一匹配的关键词。榜单时段决定入选词条，趋势图单独使用最新指数日期及其前 30 天，并以该词最早可用日期为起点下限。查询失败时直接返回错误，不切换到页面操作。每次查询的节点与服务端操作期限为 180 秒，CLI 轮询期限为 200 秒。
+
+创意榜单 `--period` 使用 `1d`、`3d`、`week`。周报日期使用周日，月报日期使用月末，格式均为 `YYYY-MM-DD`。节点须上报 `guide.query`。Index 用现有鉴权处理 `POST /api/douyin/guide/query`，返回 HTTP 202 后使用 `GET /api/douyin/operations/{operationId}` 查询原操作。
+
+## 操作失败时如何查看原因
+
+先看终端里的错误码和处理提示。服务端有诊断信息时，CLI 会把失败阶段、HTTP 状态、平台数字码和固定原因中可用的部分写入 stderr。`--json` 保持原有 stdout 和退出码，另在 stderr 中写一行 JSON，字段为 `failureCode`、`failureStage`、`httpStatus`、`statusCode`、`failureReason`、`screenshotPath`。没有本地截图时路径为 `null`。
+
+如果操作返回截图地址，CLI 会使用同一授权自动流式下载一次本次操作的 PNG，单文件上限 16 MiB，下载超时 30 秒且不重试。内容先写入仅本人可读写的同目录临时文件，顺序校验 PNG 结构后原子重命名为 `douyin-failure-<随机值>.png` 并显示绝对路径；任何失败都会删除临时文件。服务端按原授权和 Browser 绑定控制访问，失败后最多保留 5 分钟。本地文件不会随之过期，请用完后自行删除。下载或保存失败不改变原业务错误和退出码，也不会重发业务请求。
+
+评论接口可能只返回错误码，没有可截图的页面。遇到 `challenge-required` 时，截图只能帮助识别提示，不能用于完成验证。请本人按抖音官方页面或 App 实际显示的提示操作。若没有验证入口，请联系管理员。写入结果不明时，先查看作品或评论列表，避免重复提交。
+
+## Exit Codes
+
+| Code | Constant | Meaning |
+| --- | --- | --- |
+| `0` | `Success` | Operation completed successfully (or `--help`) |
+| `1` | `OperationFailed` | Business or operation failure (`state == "failed"`, `404`, `429`, canceled) |
+| `2` | `UsageError` | Invalid arguments/flags, empty args, HTTP `400`/`422` or `409 idempotency-conflict` / `cursor-binding-required` |
+| `3` | `AuthError` | Missing License or HTTP `401`/`403` |
+| `4` | `NodeUnavailable` | Browser node unavailable or busy (other `409` responses, `503`) |
+| `5` | `TimedOut` | Operation timed out (`state == "timed-out"`, `504`, or polling timeout) |
+| `6` | `NetworkError` | Network failure, malformed JSON, or unexpected `500`/`502` |
+
+## Usage Examples
+
+These examples use the built-in default service address. To override it, append `--base-url '<url>'` to each command.
+
+```bash
+# Check the saved License, owner email and purchase/renewal page
+sunset-douyin license --json
+# Only for first activation or an explicitly authorized replacement
+# (prefer --stdin with a private input source, or --prompt at an interactive terminal, over a positional Key)
+sunset-douyin license '<key>'
+sunset-douyin license --prompt
+
+# 1. QR login (saves QR PNG atomically with 0600 permissions on Unix)
+sunset-douyin auth login --qr-out ./douyin-qr.png --timeout 120
+sunset-douyin auth qr-login --json
+
+# 2. List creator works (supports cursor pagination)
+sunset-douyin video list
+sunset-douyin video list --cursor "<next-cursor>" --json
+
+# Publish a video for the creator only (requires --yes)
+sunset-douyin video publish --video ./work.mp4 --title '新作品' \
+  --description '作品简介' --cover ./cover.jpg --hashtag 日常 --visibility private --yes --json
+
+# 3. Publish a top-level comment directly on any work ID
+sunset-douyin comment publish 7440123456789012345 --text "欢迎在评论区交流！" --yes --json
+
+# 4. List comments or replies on a work (no prior video list required)
+sunset-douyin comment list 7440123456789012345 --json
+sunset-douyin comment list --item-id 7440123456789012345 --parent c_1001 --json
+
+# 5. Reply to or delete a comment directly (Browser resolves item/comment context on demand)
+sunset-douyin comment reply 7440123456789012345 c_1001 --text "感谢支持！" --yes --json
+sunset-douyin comment delete --item-id 7440123456789012345 --comment-id '<comment-id>' --yes --json
+```
+
+### How remote commands run
+
+The CLI sends requests to the Index HTTP API. Index delegates QR login, video operations, comment operations and all 16 guide queries to the configured Browser Node. The node uses its existing Chromium profile. Polling an operation and fetching its QR image only read that operation. Only `comment list` accepts a caller-supplied `--request-id`.
+
+The node shares one deadline across queueing and execution. Only `comment list` reports `received` before it waits for the browser. Other commands can stay at `dispatched` while waiting. A timeout or lost connection can leave a write unconfirmed. Check the corresponding list before attempting another write. Reconnecting does not replay the operation.
+
+For `auth login` and `auth qr-login`, scan the displayed code and complete any additional verification in the node's browser. The CLI receives the QR image and login status. Canceling QR login targets the existing operation and bypasses the browser queue.
+
+### Publish a video
+
+`video publish --video <file>` requires `--yes`. It handles upload, processing, the optional cover, topics and submission together. It needs no prior work list or topic query. Visibility defaults to `public`. Use `--visibility private` for a real post visible only to the creator or `--visibility friends` for friends. The required title accepts 1–30 characters, the description up to 1,000 characters and `--hashtag` up to five linked topics. Supply an MP4, MOV or WebM video up to 500 MiB and an optional JPEG or PNG cover up to 10 MiB.
+
+Index stages the media for the Browser Node. The signed-in Chromium session uploads it with the creator site's uploader, resolves the topics and submits one creation request. The CLI returns `publishMode: "publish"`, a decimal `itemId` string and a status of `published` or `reviewing`. Keep the ID as a string. Check the matching work with `video list --json` to verify visibility and review status. If the receipt is missing, invalid or late, check the list before trying again. Do not resubmit automatically.
+
+### Check and edit works
+
+`video list` opens or reuses the signed-in creator management session (up to five minutes on the same Browser page) and returns works with cursor pagination. When `video list` returns `hasMore: true`, pass its exact `nextCursor` string to the next call (`--cursor "<next-cursor>"`). Follow `hasMore` to the last page even when the reported total differs from the visible count. A fresh first-page request replaces the previous pagination session. If the session expires, start again with `video list`.
+
+If `video list` reports `authentication-failed`, run `sunset-douyin auth login` to sign in to Douyin, then retry. This failure exits with code 1 and writes the message to stderr, leaving stdout empty even with `--json`. Exit code 3 indicates an Index API credential or permission problem.
+
+`video edit` is self-contained: given an `itemId`, the Browser automatically opens/reuses the creator management tab, queries item details and editability, validates topics and hashtag activities if requested, and submits the edit in one command. Missing, uneditable, review-locked, or activity-blocked works fail loudly.
+
+```bash
+sunset-douyin video edit "$ITEM_ID" --title '新标题' --yes --json
+```
+
+With `video edit`, supply a title, a description, both, or a separate topic change. It stops on review locks, unsupported activities, mentions or inconsistent topic references. Title-only edits retain the original caption, line breaks and ordered topic IDs. A supplied description replaces the caption and its inline topics. An explicit empty `--description=''` clears them. Visibility is absent from the edit form.
+
+Use `--replace-hashtag '<old>=<new>'` on its own to replace one uniquely named linked hashtag. Quote the argument and use an optional leading `#` on either name. The browser automatically verifies each new topic name and hashtag activity list in the creator session, recalculates UTF-16 offsets, and sends a single same-origin form only after checking its ten fields and the requested work ID. Topic replacement requires an Index API that accepts `topicReplacement` and a Browser Node that advertises `video.edit.topics`.
+
+`--add-hashtag` requests one to five distinct creator topics in the supplied order, preserving all existing linked topics. Each argument accepts one optional leading `#`. Run this edit separately from metadata edits and topic replacement. It requires Index and Browser Node support for topic additions. If all requested topics are already linked, `status: unchanged` confirms the current links without a new submission.
+
+```bash
+sunset-douyin video edit "$ITEM_ID" --add-hashtag 英语阅读 --yes --json
+```
+
+Browser Node logs a fixed reason when it blocks a native edit. For example, `blocked-caption` identifies a mismatch in the caption before submission. A `permitted-no-valid-receipt` result means the guard permitted the request and the browser could not confirm the outcome. Check the creator dashboard before retrying.
+
+The publish upload HTTP request allows up to 20 minutes. Once Index accepts it, the CLI allows 21 minutes to poll the node operation. A terminal `reviewing` result means Douyin has accepted the submission for review. Edit can also return `submitted`. The CLI sends each write POST once. After Index returns an `operationId`, transient failures reading its status allow up to two consecutive retries of the GET for that same operation, within the original polling deadline. Ctrl+C stops local polling. Check the current work state before repeating a command after an interruption or timeout.
+
+### Delete a video
+
+`video delete '<item-id>' --yes --json` is self-contained: it automatically opens/reuses the management session, verifies the target is a video, and deletes it in one command. Deletion applies to **any visibility**, including public videos. Check the exact `itemId`, a decimal string of 1–20 digits with no leading zero, before passing `--yes`. The CLI rejects the retired `--private-only` flag before sending a request.
+
+```bash
+sunset-douyin video delete '<item-id>' --yes --json
+```
+
+The CLI polls the Index operation for up to 210 seconds. A successful receipt contains the requested `itemId` and `deletedAtUtc`. If the response is lost or invalid, check the creator dashboard and work list before taking further action. To verify absence via the CLI, follow every `nextCursor` until `hasMore` is false.
+
+### Manage comments
+
+All comment commands (`comment list`, `comment publish`, `comment reply`, `comment delete`) are self-contained and can be run directly without a prior `video list` or `comment list`:
+
+- If the 5-minute creator management tab is not open yet, the Browser Node lazily opens and reuses it.
+- If the target item metadata is not already cached in the active 5-minute tab, the Browser Node resolves it automatically on demand via the creator summarize endpoint.
+- `comment list <item-id>` reads one page of top-level comments. For replies, pass `--parent` with a top-level ID; if that parent was not already cached, the Browser Node resolves it from the top-level comments first. Keep the item and parent unchanged when passing the page's `nextCursor` as `--cursor`.
+- `comment publish` posts one top-level comment on the work.
+- `comment reply` and `comment delete` reuse cached comment ownership when already listed in the active 5-minute tab, or otherwise automatically resolve the target comment/reply from the work's comment pages and fail loudly (`comment-not-found`) if absent. Preserve IDs exactly, including any leading `@`.
+- If an older (>30 day) work lacks `sec_item_id`, the operation fails loudly with `remote-rejected`. Pagination beyond page 1 fails with `pagination-session-expired` if the 5-minute management session has expired.
+
+With an updated Index that supports `Idempotency-Key`, you can assign a nonzero UUID to one page request. Save it before submitting in case you lose the response.
+
+```bash
+REQUEST_ID=$(uuidgen)
+sunset-douyin comment list "$ITEM_ID" --request-id "$REQUEST_ID" --json
+```
+
+To recover the original query, repeat only the second line with the saved UUID and the same work, parent and cursor. Index also checks the authorized identity and configured node. The CLI sends the UUID in the `Idempotency-Key` header on the initial POST. Index issues a separate `operationId` for polling. The CLI does not retry the POST automatically. Older Index versions may ignore the header.
+
+Reuse works only while Index retains the operation. The defaults are five minutes after completion and at most 16 terminal snapshots across operations. After eviction, the same UUID can start another query. Recovering a saved result does not restore comment targets in a new Browser session. Run a fresh query to select a target again. Omit `--request-id` or generate a new UUID for each fresh query, page or parent.
+
+Publish, reply and delete require `--yes`. The CLI returns the write receipt when the operation completes. If a receipt is missing or unclear, check the result separately before deciding whether to submit again.
+
+A successful comment deletion returns `itemId`, `commentId`, and `deletedAtUtc`. Deletion requires the Index delete route and a browser node whose catalog advertises `comment.delete`.
+
+## Codex Automation Polling + AI Reply Demo
+
+Let an external automation loop (e.g. Codex) poll works and comments with `--json`, filter unseen non-author comments (`isAuthor == false`), and invoke `comment reply --yes --json`:
+
+```bash
+# 1. Poll comments directly on a work (no prior video list needed)
+sunset-douyin comment list 7440123456789012345 --json
+# (paginate with --cursor "<nextCursor>" when hasMore is true)
+
+# 2. Reply to a comment
+sunset-douyin comment reply 7440123456789012345 c_1001 \
+  --text "感谢支持！" \
+  --yes \
+  --json
+```

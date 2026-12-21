@@ -1,0 +1,72 @@
+# Sunset Douyin CLI (`sunset-douyin`)
+
+面向 AI agent 与终端用户的抖音创作者 CLI：授权状态/激活、扫码登录、作品列表/发布/编辑/删除、评论列表/发布/回复/删除，以及抖音指数 · 创作指南查询。
+
+> 使用前需要一个已授权的 License。写入操作由用户自行决定并执行。
+
+## 下载
+
+最新发布：[Releases](https://github.com/gitcore/douyin-cli/releases/latest)
+
+发布资产：
+
+| 资产 | 平台 | 说明 |
+| --- | --- | --- |
+| `sunset-douyin-linux-arm64` | Linux arm64 | 单文件，需要 glibc 2.35+ |
+| `sunset-douyin-linux-x64` | Linux x64 | 单文件，需要 glibc 2.35+ |
+| `SHA256SUMS` | 全部 | 发布资产的 SHA-256 |
+
+安装说明：[INSTALL.md](INSTALL.md)（Linux arm64/x64）
+
+## 安装完成后
+
+1. 查看本机授权状态：
+
+   ```bash
+   sunset-douyin license --json
+   ```
+
+   不带参数时只检查授权与购买/续费页，不会激活，也不会提示输入卡密。需要首次激活或换卡时，由用户本人确认后在交互终端执行 `sunset-douyin license --prompt`，按提示输入授权，输入不会回显。AI 代激活必须按 [INSTALL.md](INSTALL.md) 中的私有文件 `--stdin` 规则执行；不要把卡密发到聊天、日志或命令行参数中。程序已内置默认服务地址，不需要设置任何环境变量；只有服务提供者要求使用其他地址时，才用 `--base-url` 覆盖。
+
+2. 需要登录抖音时执行下列命令，并让用户本人扫码：
+
+   ```bash
+   sunset-douyin auth login --qr-out ./douyin-qr.png --timeout 180 --json
+   ```
+
+   遇到 `challenge-required` 时是抖音平台要求本人验证，应停止并交给用户处理，不要自动重试。
+
+3. 授权和登录完成后，按下方常用命令使用；续期、重新激活和输入规则见 [INSTALL.md](INSTALL.md)。
+
+## 常用命令
+
+直接使用下列命令；如需覆盖服务地址，在每条命令前加 `--base-url '<地址>'`。
+
+```bash
+# 查询作品；发布、编辑、删除需要 --yes，必须先获得用户明确确认
+sunset-douyin video list --json
+sunset-douyin video publish --video ./work.mp4 --title '新作品' --visibility private --yes --json
+
+# 查询创作指南
+sunset-douyin guide domains --json
+
+# 读取作品评论
+sunset-douyin comment list '<item-id>' --json
+```
+
+写入操作结果不明时，先查看作品/评论列表，不要重复提交。若失败诊断提供截图，保存路径在 stderr 的 JSON `screenshotPath` 字段中。
+
+完整命令参考见 [docs/CLI.md](docs/CLI.md)。
+
+## Agent Skill
+
+[skills/sunset-douyin/SKILL.md](skills/sunset-douyin/SKILL.md) 是通用 Agent Skills 格式的调用 skill，覆盖安装、授权、扫码登录、读取查询、发布/编辑/删除的确认边界、失败截图和禁止重放等规则。
+
+支持 Agent Skills 的宿主（DSH、Claude Code、Codex 等）：把 `skills/sunset-douyin/` 放进该宿主的 skills 目录，或直接把 `SKILL.md` 提供给 agent。skill 会先按 `INSTALL.md` 安装，再通过 `sunset-douyin` 调用；没有安装 CLI 时不会凭空调用不存在的命令。
+
+## 安全边界
+
+- 不打印、复制、提交或上传 LicenseKey、NodeKey、Cookie、二维码内容和会话数据。授权 Key 文件为 `sunset-douyin-<摘要>.key`（`0600`），由用户本人保存。
+- 默认不安装到系统目录，不使用 `sudo`；授权文件必须由当前用户可写于可执行文件所在目录。
+- 不代替用户完成抖音的验证码/本人验证，不绕过平台限制，不自动重放写入请求。
+- 只操作授权账号和用户明确指定的内容；发布、编辑、回复、删除前必须让用户确认目标、文案和可见性。
