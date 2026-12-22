@@ -2,7 +2,7 @@
 
 [安装指南](../INSTALL.md) covers installation on Linux arm64/x64, checksum verification and optional activation.
 
-Installation runs locally. The CLI uses the internal service address `http://127.0.0.1:5080` by default. Set `SUNSET_DOUYIN_API` to use a configured service address, or pass `--base-url` to override both. By default, an AI installer stops after installation without checking, activating or replacing a License. To activate, run `sunset-douyin license <key> [--json]` with one `dyk_...` argument, `sunset-douyin license --stdin [--json]` with one Key line from a private input source and explicit authorization, or `sunset-douyin license --prompt [--json]` on an interactive terminal, where the user enters the Key with echo disabled. `--prompt` rejects redirected stdin with a usage error before reading any input or making a request. No-argument `license` checks never prompt.
+Installation runs locally. The CLI uses the internal service address `http://127.0.0.1:5080` by default. Set `SUNSET_DOUYIN_API` to use a configured service address, or pass `--base-url` to override both. HTTPS accepts hostnames or IP addresses; plain HTTP is accepted only with a literal IP address, and hostnames require HTTPS. By default, an AI installer stops after installation without checking, activating or replacing a License. To activate, run `sunset-douyin license <key> [--json]` with one `dyk_...` argument, `sunset-douyin license --stdin [--json]` with one Key line from a private input source and explicit authorization, or `sunset-douyin license --prompt [--json]` on an interactive terminal, where the user enters the Key with echo disabled. `--prompt` rejects redirected stdin with a usage error before reading any input or making a request. No-argument `license` checks never prompt.
 
 `sunset-douyin license [--open] [--json]` (no positional argument) reads the saved Key for the selected service URL and calls `GET /api/douyin/license/check` with it. When no valid Key is saved, it makes the same request anonymously and prints the purchase page returned by the server. The output includes the License ID, state, owner email, expiry or pending days, seven-day retention cutoff, `canRenew`, `needsReactivation` and `purchaseUrl`. `--open` validates that URL (absolute HTTPS or a loopback HTTP purchase page, with no UserInfo or `dyk_` secret) and opens it through `ProcessStartInfo` and `ArgumentList`; it fails loudly when the URL is missing or invalid. `sunset-douyin license renew [<renewal-key>] [--stdin] [--json]` renews the saved License with another unactivated Key and never replaces the saved Key; `sunset-douyin license reactivate [--json]` reuses the saved Key to activate a License whose prior instance ended. When renewal returns state `unactivated`, run `license reactivate`.
 
@@ -23,7 +23,7 @@ The CLI supports QR login, listing works, publishing, editing and deleting video
 
 Global flags are accepted either before or after command/subcommand names:
 
-- `--base-url <url>` overrides `SUNSET_DOUYIN_API` and the built-in internal address `http://127.0.0.1:5080`. Set `SUNSET_DOUYIN_API` to use a configured service address without passing `--base-url`. Port `6080` serves the identity service (IDS).
+- `--base-url <url>` overrides `SUNSET_DOUYIN_API` and the built-in internal address `http://127.0.0.1:5080`. Set `SUNSET_DOUYIN_API` to use a configured service address without passing `--base-url`. Plain HTTP is accepted only with a literal IP address; hostnames require HTTPS. Port `6080` serves the identity service (IDS).
 - `--json`: Output JSON to `stdout` (stage transitions and QR save path still go to `stderr`)
 - `-h`, `--help`: Show help
 
@@ -111,7 +111,7 @@ sunset-douyin guide video-analysis --domain 游戏 --sort like-count --rank 3 --
 
 ## Usage Examples
 
-These examples use the built-in default service address. To use a configured service address, export `SUNSET_DOUYIN_API='<url>'`, or append `--base-url '<url>'` to a command (`--base-url` takes precedence).
+These examples use the built-in default service address. To use a configured service address, export `SUNSET_DOUYIN_API='<url>'`, or append `--base-url '<url>'` to a command (`--base-url` takes precedence). Plain HTTP is accepted only for a literal IP address; hostnames require HTTPS.
 
 ```bash
 # Check the saved License, owner email and purchase/renewal page
