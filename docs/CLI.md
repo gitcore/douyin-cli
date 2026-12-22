@@ -2,7 +2,7 @@
 
 [安装指南](../INSTALL.md) covers installation on Linux arm64/x64, checksum verification and optional activation.
 
-Installation runs locally. The CLI includes the default service base URL. By default, an AI installer stops after installation without checking, activating or replacing a License. To activate, run `sunset-douyin license <key> [--json]` with one `dyk_...` argument, `sunset-douyin license --stdin [--json]` with one Key line from a private input source and explicit authorization, or `sunset-douyin license --prompt [--json]` on an interactive terminal, where the user enters the Key with echo disabled. Use `--base-url` only to override the built-in service address. `--prompt` rejects redirected stdin with a usage error before reading any input or making a request. No-argument `license` checks never prompt.
+Installation runs locally. The CLI uses the internal service address `http://127.0.0.1:5080` by default. Set `SUNSET_DOUYIN_API` to use a configured service address, or pass `--base-url` to override both. By default, an AI installer stops after installation without checking, activating or replacing a License. To activate, run `sunset-douyin license <key> [--json]` with one `dyk_...` argument, `sunset-douyin license --stdin [--json]` with one Key line from a private input source and explicit authorization, or `sunset-douyin license --prompt [--json]` on an interactive terminal, where the user enters the Key with echo disabled. `--prompt` rejects redirected stdin with a usage error before reading any input or making a request. No-argument `license` checks never prompt.
 
 `sunset-douyin license [--open] [--json]` (no positional argument) reads the saved Key for the selected service URL and calls `GET /api/douyin/license/check` with it. When no valid Key is saved, it makes the same request anonymously and prints the purchase page returned by the server. The output includes the License ID, state, owner email, expiry or pending days, seven-day retention cutoff, `canRenew`, `needsReactivation` and `purchaseUrl`. `--open` validates that URL (absolute HTTPS or a loopback HTTP purchase page, with no UserInfo or `dyk_` secret) and opens it through `ProcessStartInfo` and `ArgumentList`; it fails loudly when the URL is missing or invalid. `sunset-douyin license renew [<renewal-key>] [--stdin] [--json]` renews the saved License with another unactivated Key and never replaces the saved Key; `sunset-douyin license reactivate [--json]` reuses the saved Key to activate a License whose prior instance ended. When renewal returns state `unactivated`, run `license reactivate`.
 
@@ -23,7 +23,7 @@ The CLI supports QR login, listing works, publishing, editing and deleting video
 
 Global flags are accepted either before or after command/subcommand names:
 
-- `--base-url <url>` overrides the built-in service address. For local Index development, the default local endpoint is `http://127.0.0.1:5080`. Port `6080` serves the identity service (IDS).
+- `--base-url <url>` overrides `SUNSET_DOUYIN_API` and the built-in internal address `http://127.0.0.1:5080`. Set `SUNSET_DOUYIN_API` to use a configured service address without passing `--base-url`. Port `6080` serves the identity service (IDS).
 - `--json`: Output JSON to `stdout` (stage transitions and QR save path still go to `stderr`)
 - `-h`, `--help`: Show help
 
@@ -95,7 +95,7 @@ sunset-douyin guide video-analysis --domain 游戏 --sort like-count --rank 3 --
 
 如果操作返回截图地址，CLI 会使用同一授权自动流式下载一次本次操作的 PNG，单文件上限 16 MiB，下载超时 30 秒且不重试。内容先写入仅本人可读写的同目录临时文件，顺序校验 PNG 结构后原子重命名为 `douyin-failure-<随机值>.png` 并显示绝对路径；任何失败都会删除临时文件。服务端按原授权和 Browser 绑定控制访问，失败后最多保留 5 分钟。本地文件不会随之过期，请用完后自行删除。下载或保存失败不改变原业务错误和退出码，也不会重发业务请求。
 
-评论接口可能只返回错误码，没有可截图的页面。遇到 `challenge-required` 时，截图只能帮助识别提示，不能用于完成验证。请本人按抖音官方页面或 App 实际显示的提示操作。若没有验证入口，请联系管理员。写入结果不明时，先查看作品或评论列表，避免重复提交。
+评论接口可能只返回错误码，没有可截图的页面。遇到 `challenge-required` 时，截图只能帮助识别提示，不能用于完成验证。扫码登录遇到验证时进入持续的 `verification-required` 阶段而不是立即失败：页面保持打开，CLI 将只包含验证弹窗的截图写入 `--verification-out`（默认 `./douyin-verification.png`），并提示用户确认验证方式，或在抖音 App 的“设置 → 账号与安全”中查看异常登录并同意。CLI 和 Browser 不会自动点击“接收短信验证码”等验证控件、不会代填验证码；用户确认后由用户本人或经用户明确要求再操作。登录成功后页面才关闭，取消、二维码到期和总超时仍会关闭页面。请本人按抖音官方页面或 App 实际显示的提示操作。若没有验证入口，请联系管理员。写入结果不明时，先查看作品或评论列表，避免重复提交。
 
 ## Exit Codes
 
@@ -111,7 +111,7 @@ sunset-douyin guide video-analysis --domain 游戏 --sort like-count --rank 3 --
 
 ## Usage Examples
 
-These examples use the built-in default service address. To override it, append `--base-url '<url>'` to each command.
+These examples use the built-in default service address. To use a configured service address, export `SUNSET_DOUYIN_API='<url>'`, or append `--base-url '<url>'` to a command (`--base-url` takes precedence).
 
 ```bash
 # Check the saved License, owner email and purchase/renewal page
@@ -121,8 +121,8 @@ sunset-douyin license --json
 sunset-douyin license '<key>'
 sunset-douyin license --prompt
 
-# 1. QR login (saves QR PNG atomically with 0600 permissions on Unix)
-sunset-douyin auth login --qr-out ./douyin-qr.png --timeout 120
+# 1. QR login (saves only the QR PNG atomically with 0600 permissions on Unix)
+sunset-douyin auth login --qr-out ./douyin-qr.png --verification-out ./douyin-verification.png --timeout 120
 sunset-douyin auth qr-login --json
 
 # 2. List creator works (supports cursor pagination)
@@ -151,7 +151,7 @@ The CLI sends requests to the Index HTTP API. Index delegates QR login, video op
 
 The node shares one deadline across queueing and execution. Only `comment list` reports `received` before it waits for the browser. Other commands can stay at `dispatched` while waiting. A timeout or lost connection can leave a write unconfirmed. Check the corresponding list before attempting another write. Reconnecting does not replay the operation.
 
-For `auth login` and `auth qr-login`, scan the displayed code and complete any additional verification in the node's browser. The CLI receives the QR image and login status. Canceling QR login targets the existing operation and bypasses the browser queue.
+For `auth login` and `auth qr-login`, `--qr-out` saves only the official QR code image. If Douyin requires identity verification, the page stays open and the operation enters `verification-required`: the CLI writes the latest screenshot of the verification dialog to `--verification-out` (default `./douyin-verification.png`), prints a hint to confirm the verification action or approve the abnormal login under Douyin `设置 → 账号与安全`, and keeps polling. The Node never clicks `接收短信验证码` or any other verification control and never fills the code. The page closes only after authentication succeeds; canceling, QR expiry or total timeout still closes it. `--timeout` controls the QR wait (30..180 seconds); after verification begins the operation keeps an additional 300-second verification grace. Canceling QR login targets the existing operation and bypasses the browser queue. If an older Node returns `challenge-required`, stop and let the user complete verification; do not retry automatically.
 
 ### Publish a video
 

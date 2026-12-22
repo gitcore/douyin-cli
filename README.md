@@ -26,21 +26,21 @@
    sunset-douyin license --json
    ```
 
-   不带参数时只检查授权与购买/续费页，不会激活，也不会提示输入卡密。需要首次激活或换卡时，由用户本人确认后在交互终端执行 `sunset-douyin license --prompt`，按提示输入授权，输入不会回显。AI 代激活必须按 [INSTALL.md](INSTALL.md) 中的私有文件 `--stdin` 规则执行；不要把卡密发到聊天、日志或命令行参数中。程序已内置默认服务地址，不需要设置任何环境变量；只有服务提供者要求使用其他地址时，才用 `--base-url` 覆盖。
+   不带参数时只检查授权与购买/续费页，不会激活，也不会提示输入卡密。需要首次激活或换卡时，由用户本人确认后在交互终端执行 `sunset-douyin license --prompt`，按提示输入授权，输入不会回显。AI 代激活必须按 [INSTALL.md](INSTALL.md) 中的私有文件 `--stdin` 规则执行；不要把卡密发到聊天、日志或命令行参数中。程序默认使用内部服务地址 `http://127.0.0.1:5080`；设置 `SUNSET_DOUYIN_API` 可使用配置地址，`--base-url` 优先于环境变量和默认值。
 
 2. 需要登录抖音时执行下列命令，并让用户本人扫码：
 
    ```bash
-   sunset-douyin auth login --qr-out ./douyin-qr.png --timeout 180 --json
+   sunset-douyin auth login --qr-out ./douyin-qr.png --verification-out ./douyin-verification.png --timeout 180 --json
    ```
 
-   遇到 `challenge-required` 时是抖音平台要求本人验证，应停止并交给用户处理，不要自动重试。
+   `--qr-out` 只保存官方二维码 PNG。若抖音要求身份验证，页面会保持打开并进入 `verification-required`；CLI 会在验证弹窗变化时更新 `--verification-out`（只包含验证弹窗的截图），并提示用户确认验证方式，或到抖音 App 的“设置 → 账号与安全”中查看异常登录并同意。CLI 和节点不会自动点击“接收短信验证码”等验证控件、不会代填验证码；用户确认后由用户本人或经用户明确要求再操作。认证成功后页面才会关闭；取消、二维码到期或超时仍会清理页面。
 
 3. 授权和登录完成后，按下方常用命令使用；续期、重新激活和输入规则见 [INSTALL.md](INSTALL.md)。
 
 ## 常用命令
 
-直接使用下列命令；如需覆盖服务地址，在每条命令前加 `--base-url '<地址>'`。
+直接使用下列命令；如需使用其他服务地址，可设置 `SUNSET_DOUYIN_API='<地址>'` 或在命令中加 `--base-url '<地址>'`（显式参数优先）。
 
 ```bash
 # 查询作品；发布、编辑、删除需要 --yes，必须先获得用户明确确认
@@ -68,5 +68,5 @@ sunset-douyin comment list '<item-id>' --json
 
 - 不打印、复制、提交或上传 LicenseKey、NodeKey、Cookie、二维码内容和会话数据。授权 Key 文件为 `sunset-douyin-<摘要>.key`（`0600`），由用户本人保存。
 - 默认不安装到系统目录，不使用 `sudo`；授权文件必须由当前用户可写于可执行文件所在目录。
-- 不代替用户完成抖音的验证码/本人验证，不绕过平台限制，不自动重放写入请求。
+- 不代替用户完成抖音的验证码/本人验证，不自动点击“接收短信验证码”等验证控件，不绕过平台限制，不自动重放写入请求。
 - 只操作授权账号和用户明确指定的内容；发布、编辑、回复、删除前必须让用户确认目标、文案和可见性。
