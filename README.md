@@ -17,8 +17,6 @@ https://raw.githubusercontent.com/gitcore/douyin-cli/main/INSTALL.md
 只安装，不激活、不登录，不读取或索取授权码。
 ```
 
-如果你的 DSH 跑在 Docker 里，请直接发到要使用 CLI 的 DSH 会话，让 AI 在容器内安装。
-
 使用 Intel 芯片的 Mac？请[联系我们](https://github.com/gitcore/douyin-cli/issues/new?title=Intel%20Mac)
 
 ## 手动安装
