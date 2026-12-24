@@ -1,14 +1,29 @@
 # Sunset Douyin CLI (`sunset-douyin`)
 
-面向 AI agent 与终端用户的抖音创作者 CLI：授权状态/激活、扫码登录、作品列表/发布/编辑/删除、评论列表/发布/回复/删除，以及抖音指数 · 创作指南查询。
+用自然语言让 AI 帮你查热门话题、管理抖音作品、整理和回复评论。你也可以直接在终端使用 `sunset-douyin`。
 
-> 使用前需要一个已授权的 License。写入操作由用户自行决定并执行。
+## 用 AI 安装
 
-## 下载
+打开能在目标设备上运行终端命令的 AI 助手，例如 DSH、Codex 或 Claude Code。**复制下面整段发给它即可。安装时不需要授权码。**
 
-最新发布：[Releases](https://github.com/gitcore/douyin-cli/releases/latest)
+```text
+请按这份指南帮我在当前环境安装 Sunset Douyin CLI。
+https://raw.githubusercontent.com/gitcore/douyin-cli/main/INSTALL.md
 
-发布资产：
+先检查系统和芯片架构。如果已安装，运行 sunset-douyin --help 验证后告诉我路径，不要覆盖。
+从 gitcore/douyin-cli 最新 Release 下载对应程序，核对 SHA256SUMS 后安装到当前用户目录。
+平台不支持或校验失败时请停止。不要使用管理员权限，永久修改 PATH 前先问我。
+安装后运行 sunset-douyin --help，告诉我安装路径和验证结果。
+只安装，不激活、不登录，不读取或索取授权码。
+```
+
+如果你的 DSH 跑在 Docker 里，请直接发到要使用 CLI 的 DSH 会话，让 AI 在容器内安装。
+
+使用 Intel 芯片的 Mac？请[联系我们](https://github.com/gitcore/douyin-cli/issues/new?title=Intel%20Mac)
+
+## 手动安装
+
+从 [最新 Release](https://github.com/gitcore/douyin-cli/releases/latest) 下载对应的程序和 `SHA256SUMS`，按[安装指南](INSTALL.md)校验并安装。无需安装 .NET。
 
 | 资产 | 平台 | 说明 |
 | --- | --- | --- |
@@ -19,21 +34,23 @@
 | `sunset-douyin-linux-x64` | Linux x64 | 单文件，需要 glibc 2.35+ |
 | `SHA256SUMS` | 全部 | 发布资产的 SHA-256 |
 
-使用 Intel 芯片的 Mac？请[联系我们](https://github.com/gitcore/douyin-cli/issues/new?title=Intel%20Mac)
+## 安装后由本人激活和登录
 
-[安装指南](INSTALL.md)包含各平台的下载命令和校验步骤。所有版本均可独立运行，无需安装 .NET。
+先将 `SUNSET_DOUYIN_API` 设为服务方提供的地址，或通过 `--base-url` 指定。首次使用时，在安装 CLI 的环境里打开交互式终端，亲自执行以下命令，按提示输入授权码。输入不会回显，请勿把授权码发给 AI。
 
-## 安装完成后
+```bash
+sunset-douyin license --prompt
+```
 
-1. 查看本机授权状态：
+1. 查看本机授权状态
 
    ```bash
    sunset-douyin license --json
    ```
 
-   不带参数时只检查授权与购买/续费页，不会激活，也不会提示输入卡密。需要首次激活或换卡时，由用户本人确认后在交互终端执行 `sunset-douyin license --prompt`，按提示输入授权，输入不会回显。AI 代激活必须按 [INSTALL.md](INSTALL.md) 中的私有文件 `--stdin` 规则执行；不要把卡密发到聊天、日志或命令行参数中。程序默认使用内部服务地址 `http://127.0.0.1:5080`；设置 `SUNSET_DOUYIN_API` 可使用配置地址，`--base-url` 优先于环境变量和默认值。HTTPS 可使用主机名或 IP；明文 HTTP 只允许 IP 字面量，主机名必须使用 HTTPS。
+   这条命令只查询授权状态和购买或续费地址。未指定服务地址时，CLI 默认连接 `http://127.0.0.1:5080`。使用域名时请用 HTTPS。
 
-2. 需要登录抖音时执行下列命令，并让用户本人扫码：
+2. 需要登录抖音时，运行以下命令并用抖音 App 扫码
 
    ```bash
    sunset-douyin auth login --qr-out ./douyin-qr.png --verification-out ./douyin-verification.png --timeout 180 --json
