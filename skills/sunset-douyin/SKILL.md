@@ -9,7 +9,7 @@ description: "安装、授权并调用 Sunset Douyin CLI（sunset-douyin）：�
 
 - 仓库：<https://github.com/gitcore/douyin-cli>
 - 完整命令参考：<https://github.com/gitcore/douyin-cli/blob/main/docs/CLI.md>
-- 安装（Linux）：<https://github.com/gitcore/douyin-cli/blob/main/INSTALL.md>
+- 安装（macOS、Windows、Linux）：<https://github.com/gitcore/douyin-cli/blob/main/INSTALL.md>
 
 ## 适用场景
 
@@ -27,18 +27,13 @@ description: "安装、授权并调用 Sunset Douyin CLI（sunset-douyin）：�
 
 ## 1. 检查或安装 CLI
 
-先运行：
-
-```bash
-command -v sunset-douyin
-sunset-douyin --help
-```
+用 `command -v sunset-douyin`（macOS、Linux）或 `Get-Command sunset-douyin`（Windows PowerShell）检查安装位置。如果已安装，运行 `sunset-douyin --help`。
 
 如果未安装且用户要求使用：
 
-1. 用 `uname -s`、`uname -m` 判断平台。仅支持 Linux arm64/x64（glibc 2.35+，不支持 musl/Alpine）；其他平台停止并报告不支持。
+1. 按 INSTALL.md 检查操作系统和 CPU 架构。提供 Apple 芯片 Mac 版，以及 Windows 和 Linux 的 x64、ARM64 版本。Linux 需要 glibc 2.35+。遇到 Intel Mac 时停止下载并提示用户「使用 Intel 芯片的 Mac？请[联系我们](https://github.com/gitcore/douyin-cli/issues/new?title=Intel%20Mac)」。
 2. 从仓库的 [Releases](https://github.com/gitcore/douyin-cli/releases/latest) 下载对应发布资产并校验 `SHA256SUMS`：
-   按 [INSTALL.md](https://github.com/gitcore/douyin-cli/blob/main/INSTALL.md) 的 Linux 章节下载、校验并安装到当前用户拥有、组/其他用户不可写的目录。
+   按 [INSTALL.md](https://github.com/gitcore/douyin-cli/blob/main/INSTALL.md) 的对应平台章节下载、校验并安装到当前用户拥有、组/其他用户不可写的目录。
 3. 安装完成后验证 `sunset-douyin --help` 正常退出。除非用户另行要求，不要在这时查询授权、激活或登录。
 4. 安装包只能用可信来源；下载时优先用 `curl` 获取 Release 文件并进行校验。校验和只验证文件完整性，不能替代来源确认。
 
@@ -64,7 +59,7 @@ sunset-douyin license --json
 
   `--prompt` 仅在 stdin 是未被重定向的交互式终端时读取键盘输入，输入不回显，也不会出现在命令参数或 shell 历史中；非交互 stdin（管道、文件或多数工具调用）会在本地报用法错误且不消费输入。如果当前宿主能向用户展示可交互终端，且用户明确同意，agent 可以启动该命令并让用户直接输入，但不得读取、代填、回显或记录输入。否则让用户在自己的终端运行。不要用位置参数代替隐藏输入。
 
-- **用户明确授权 AI 代激活**：只使用用户指定的仅本人可读卡密文件。先核对是普通文件、当前用户所有、权限 `600` 或 `400`；禁止打开或打印内容；由 shell 重定向：
+- **用户明确授权 AI 代激活**：只使用用户指定的仅本人可读卡密文件。Windows 请优先让用户在交互终端执行 `sunset-douyin license --prompt`。以下是 macOS 和 Linux 的 Bash 示例，先核对文件为普通文件、当前用户所有、权限 `600` 或 `400`。禁止打开或打印内容。
 
   ```bash
   sunset-douyin license --stdin --json < '<用户指定的私有文件路径>'

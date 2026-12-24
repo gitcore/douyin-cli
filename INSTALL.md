@@ -1,29 +1,88 @@
 # 安装 Sunset Douyin CLI
 
-支持 Linux arm64/x64（glibc 2.35+，不支持 musl/Alpine）。发布包从 [Releases](https://github.com/gitcore/douyin-cli/releases/latest) 获取。
+从 [GitHub Releases](https://github.com/gitcore/douyin-cli/releases/latest) 选择与你的系统和芯片匹配的程序。无需安装 .NET。
 
-> 给 AI：先运行 `uname -s` 和 `uname -m` 确认平台，只执行下文 Linux 章节。只安装，不激活、不登录、不读取卡密。
+| 设备 | 下载文件 |
+| --- | --- |
+| Apple 芯片 Mac | `sunset-douyin-macos-arm64` |
+| Windows · Intel 或 AMD 64 位 | `sunset-douyin-windows-x64.exe` |
+| Windows · ARM64 | `sunset-douyin-windows-arm64.exe` |
+| Linux · x64 | `sunset-douyin-linux-x64` |
+| Linux · arm64 | `sunset-douyin-linux-arm64` |
 
-发布资产：
+使用 Intel 芯片的 Mac？请[联系我们](https://github.com/gitcore/douyin-cli/issues/new?title=Intel%20Mac)
 
-- `sunset-douyin-linux-arm64`、`sunset-douyin-linux-x64`：Linux 单文件程序
-- `SHA256SUMS`：发布资产的校验和
+> 交给 AI 安装时，先确认平台和处理器，只执行对应章节。下载后校验 SHA256SUMS，安装到当前用户的专用目录并验证 --help。只安装，不激活、不登录、不读取卡密。校验失败或目录不安全时停止。
 
-把本文件连同对应平台的发布包（或下载地址）交给能操作终端的 AI，即可准备安装。AI 必须先确认平台并执行对应步骤；没有可信来源时先向用户确认，不要猜下载地址。
+## macOS · Apple 芯片
 
-## 给 AI 的安装步骤
-
-### 1. 确认平台
+在「关于本机」里查看芯片。请在原生终端运行下列命令。如在 Apple 芯片 Mac 上使用 Rosetta，请先切回原生终端。
 
 ```bash
-uname -s
-uname -m
+(
+  set -eu
+  test "$(uname -sm)" = "Darwin arm64"
+  asset=sunset-douyin-macos-arm64
+  base=https://github.com/gitcore/douyin-cli/releases/latest/download
+  work="$(mktemp -d)"
+  cd "$work"
+  curl -fL --retry 3 -o "$asset" "$base/$asset"
+  curl -fL --retry 3 -o SHA256SUMS "$base/SHA256SUMS"
+  grep -E "^[0-9a-f]{64}  ${asset}$" SHA256SUMS > mac.sha256
+  shasum -a 256 -c mac.sha256
+  bin="$HOME/.local/bin"
+  umask 077
+  mkdir -p "$bin"
+  test ! -L "$bin"
+  test "$(stat -f %u "$bin")" = "$(id -u)"
+  test $(( 0$(stat -f %Lp "$bin") & 022 )) -eq 0
+  test ! -L "$bin/sunset-douyin"
+  install -m 755 "$asset" "$bin/sunset-douyin"
+  "$bin/sunset-douyin" --help
+)
 ```
 
-- `Linux` + `aarch64`/`arm64` 或 `x86_64`/`amd64`：执行下文 Linux 章节。要求 glibc 2.35+，不支持 musl/Alpine。
-- 其他组合（包括 Windows 和其他架构）：停止并报告不支持。
+当前终端如需补充命令路径，运行 `export PATH="$HOME/.local/bin:$PATH"`。如需永久生效，请确认后将其加入用户的 shell 配置。安装目录不能有扩展 ACL。macOS 版本使用本地签名，未经 Apple 公证，请核对来源和校验值，不要关闭系统保护。
 
-### 2. Linux（glibc 2.35+）
+## Windows · x64 和 ARM64
+
+用普通用户打开 PowerShell。以下命令会选择本机架构，校验文件并安装到个人目录。无需管理员权限。Windows 版本未做代码签名，请确认下载来源。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
+    'X64'   { 'x64' }
+    'Arm64' { 'arm64' }
+    default { throw '请确认 Windows 系统架构' }
+}
+$asset = "sunset-douyin-windows-$arch.exe"
+$base = 'https://github.com/gitcore/douyin-cli/releases/latest/download'
+$dir = Join-Path $env:LOCALAPPDATA 'Sunset\DouyinCLI'
+$exe = Join-Path $dir 'sunset-douyin.exe'
+$null = New-Item -Type Directory -Path $dir -Force
+if ((Get-Item $dir).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw '请使用本机普通目录' }
+if ((Test-Path $exe) -and ((Get-Item $exe).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '命令路径指向链接' }
+$tmp = Join-Path $dir ([IO.Path]::GetRandomFileName())
+try {
+    Invoke-WebRequest -UseBasicParsing "$base/$asset" -OutFile $tmp
+    Invoke-WebRequest -UseBasicParsing "$base/SHA256SUMS" -OutFile "$tmp.sha256"
+    $sums = Get-Content -LiteralPath "$tmp.sha256"
+    $line = @($sums | Where-Object { $_ -match ('^[0-9a-f]{64}  ' + [regex]::Escape($asset) + '$') })
+    if ($line.Count -ne 1 -or (Get-FileHash $tmp -Algorithm SHA256).Hash -ne $line[0].Substring(0,64)) {
+        throw 'SHA256 校验失败'
+    }
+    Move-Item -LiteralPath $tmp -Destination $exe -Force
+} finally {
+    if (Test-Path $tmp) { Remove-Item -LiteralPath $tmp }
+    if (Test-Path "$tmp.sha256") { Remove-Item -LiteralPath "$tmp.sha256" }
+}
+$env:Path = "$dir;$env:Path"
+sunset-douyin --help
+```
+
+上述命令只修改当前 PowerShell 的 PATH。需要永久使用时，将 `%LOCALAPPDATA%\Sunset\DouyinCLI` 添加到用户环境变量 Path，重新打开 PowerShell 后执行 `Get-Command sunset-douyin`。不要把程序放进共享、同步或链接目录。
+
+## Linux（glibc 2.35+）
 
 1. 根据架构选择发布资产。下载、校验和后续安装应在同一个 shell 会话中执行，以保留 `work` 与 `asset` 变量。
 
@@ -47,7 +106,9 @@ curl -fL --retry 3 -o "$work/SHA256SUMS" "$base/SHA256SUMS"
 
 ```bash
 install -d -m 755 "$HOME/.local/bin"
-test -d "$HOME/.local/bin" && test ! -L "$HOME/.local/bin"
+test -d "$HOME/.local/bin"
+test ! -L "$HOME/.local/bin"
+test ! -L "$HOME/.local/bin/sunset-douyin"
 test "$(stat -c %U "$HOME/.local/bin")" = "$(id -un)"
 test $(( 0$(stat -c %a "$HOME/.local/bin") & 022 )) -eq 0
 install -m 755 "$work/$asset" "$HOME/.local/bin/sunset-douyin"
@@ -65,9 +126,9 @@ sunset-douyin --help
 
 若新 shell 的 `PATH` 不包含 `$HOME/.local/bin`，仅在获得用户授权时，在该 shell 实际使用的配置文件中追加一次；不要覆盖文件、重复添加或创建同名命令。当前终端可先运行 `export PATH="$HOME/.local/bin:$PATH"` 验证。
 
-4. 同一目录下原地覆盖更新二进制会保留已有授权文件；把程序移到其他目录或换一个安装目录后，需要用原卡密和原服务地址重新运行一次 `license`（已生效的授权不会重复创建实例）。
+4. 同一目录下原地覆盖更新二进制会保留已有授权文件；把程序移到其他目录或换一个安装目录后，需要用原卡密和原服务地址重新运行一次 `sunset-douyin license --prompt`（已生效的授权不会重复创建实例）。
 
-### 3. 安装完成后
+## 安装完成后
 
 **到此停止并报告**安装位置、PATH 改动和验证结果。任何一步失败都要停下说明原因。不要使用 `sudo` 或关闭系统保护。校验和只能检查文件完整性，仍需确认服务提供者来源。
 
@@ -78,11 +139,10 @@ AI 不主动查询已有授权或更换卡密。仅在用户确认首次激活�
 **用户亲自激活**时，在交互终端运行下面的命令，由用户本人输入授权。`sunset-douyin license` 不带参数只检查当前授权与购买/续费页，不会激活，也不会提示输入卡密。位置参数可能留在 shell 历史中；不想留痕时使用 `sunset-douyin license --prompt`，输入不会回显，或使用 `sunset-douyin license --stdin` 并从受限输入提供一行卡密。`--prompt` 在 stdin 被重定向（例如管道、文件或多数非交互工具）时会在本地报用法错误，不读取输入也不发起请求。
 
 ```bash
-sunset-douyin license '<key>'
 sunset-douyin license --prompt
 ```
 
-**用户明确授权 AI 代激活**时，若当前宿主能向用户展示可交互终端，AI 可在获得确认后运行 `sunset-douyin license --prompt [--json]`，由用户亲自在终端输入卡密；AI 不得读取、代填、回显或记录输入。宿主无法提供交互终端时，由用户指定仅本人可读的本地卡密文件。AI 只核对路径和文件属性，确认是当前用户所有的普通文件，权限为 `600` 或 `400`。将下方路径换成实际路径，让 shell 直接重定向到 CLI。禁止 AI 打开、打印、复制或上传卡密，禁止将卡密写入聊天、命令参数、环境变量或日志。
+**用户明确授权 AI 代激活**时，若当前宿主能向用户展示可交互终端，AI 可在获得确认后运行 `sunset-douyin license --prompt [--json]`，由用户亲自在终端输入卡密；AI 不得读取、代填、回显或记录输入。Windows 请由用户在 PowerShell 中亲自执行 `sunset-douyin license --prompt`。在 macOS 和 Linux 上，宿主无法提供交互终端时，由用户指定仅本人可读的本地卡密文件。AI 只核对路径和文件属性，确认是当前用户所有的普通文件，权限为 `600` 或 `400`。将下方路径换成实际路径，让 shell 直接重定向到 CLI。禁止 AI 打开、打印、复制或上传卡密，禁止将卡密写入聊天、命令参数、环境变量或日志。
 
 ```bash
 sunset-douyin license --stdin --json < "/用户指定的私有文件路径"
@@ -92,6 +152,6 @@ sunset-douyin license --stdin --json < "/用户指定的私有文件路径"
 
 激活后可运行 `sunset-douyin license` 查看归属邮箱、有效期或待激活天数、七天保留截止、是否可续期/需要重新激活，以及服务提供者配置的购买/续费页；`--open` 在安全校验后打开该页面。使用另一张未激活的卡密自助续期时运行 `sunset-douyin license renew '<renewal-key>'`（或 `--stdin`），本机原来的卡密不会被替换。已结束的授权续期后进入待激活态，运行 `sunset-douyin license reactivate` 用本机原卡密再次创建实例。卡密不会写入命令输出；不要把卡密贴到聊天、日志或公开终端记录中。
 
-授权文件位于实际 `sunset-douyin` 可执行文件所在目录，文件名为 `sunset-douyin-<摘要>.key`，每个服务地址单独保存（Linux arm64/x64）。Linux 安装到 `~/.local/bin/`。该目录必须归当前用户所有，且组和其他用户不可写；文件权限为 `0600`。文件包含明文卡密，请勿分享、上传或放入同步目录。旧版本在 `~/.config/sunset-douyin/licenses/` 下的授权文件不会自动读取。移动程序且未带走授权文件，或升级到新的可执行文件目录后，请本人用原卡密和原服务地址运行 `sunset-douyin license '<key>'`（已生效的授权不会重复创建实例）；若本机仍保存原卡密而只是需要重建实例，可用 `sunset-douyin license reactivate`。
+授权文件位于实际 `sunset-douyin` 可执行文件所在目录，文件名为 `sunset-douyin-<摘要>.key`，每个服务地址单独保存。安装目录须由当前用户拥有。macOS 和 Linux 的目录不得允许组或其他用户写入，文件权限为 `0600`。Windows 授权文件使用仅当前用户可访问的受保护 ACL。文件包含明文卡密，请勿分享、上传或放入同步目录。旧版本在 `~/.config/sunset-douyin/licenses/` 下的授权文件不会自动读取。移动程序且未带走授权文件，或升级到新的可执行文件目录后，请本人用原卡密和原服务地址运行 `sunset-douyin license --prompt`（已生效的授权不会重复创建实例）；若本机仍保存原卡密而只是需要重建实例，可用 `sunset-douyin license reactivate`。
 
 完整命令见 [CLI 参考](https://github.com/gitcore/douyin-cli/blob/main/docs/CLI.md)，给其他 agent 调用的规则见 [SKILL.md](https://github.com/gitcore/douyin-cli/blob/main/skills/sunset-douyin/SKILL.md)。

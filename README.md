@@ -12,11 +12,16 @@
 
 | 资产 | 平台 | 说明 |
 | --- | --- | --- |
+| `sunset-douyin-macos-arm64` | macOS · Apple 芯片 | 单文件 |
+| `sunset-douyin-windows-x64.exe` | Windows x64 | Intel / AMD 64 位 |
+| `sunset-douyin-windows-arm64.exe` | Windows ARM64 | ARM 64 位 |
 | `sunset-douyin-linux-arm64` | Linux arm64 | 单文件，需要 glibc 2.35+ |
 | `sunset-douyin-linux-x64` | Linux x64 | 单文件，需要 glibc 2.35+ |
 | `SHA256SUMS` | 全部 | 发布资产的 SHA-256 |
 
-安装说明：[INSTALL.md](INSTALL.md)（Linux arm64/x64）
+使用 Intel 芯片的 Mac？请[联系我们](https://github.com/gitcore/douyin-cli/issues/new?title=Intel%20Mac)
+
+[安装指南](INSTALL.md)包含各平台的下载命令和校验步骤。所有版本均可独立运行，无需安装 .NET。
 
 ## 安装完成后
 
@@ -66,7 +71,7 @@ sunset-douyin comment list '<item-id>' --json
 
 ## 安全边界
 
-- 不打印、复制、提交或上传 LicenseKey、NodeKey、Cookie、二维码内容和会话数据。授权 Key 文件为 `sunset-douyin-<摘要>.key`（`0600`），由用户本人保存。
+- 不打印、复制、提交或上传 LicenseKey、NodeKey、Cookie、二维码内容和会话数据。授权 Key 文件为 `sunset-douyin-<摘要>.key`（macOS 和 Linux 权限为 `0600`，Windows 仅当前用户有权访问），由用户本人保存。
 - 默认不安装到系统目录，不使用 `sudo`；授权文件必须由当前用户可写于可执行文件所在目录。
 - 不代替用户完成抖音的验证码/本人验证，不自动点击“接收短信验证码”等验证控件，不绕过平台限制，不自动重放写入请求。
 - 只操作授权账号和用户明确指定的内容；发布、编辑、回复、删除前必须让用户确认目标、文案和可见性。
