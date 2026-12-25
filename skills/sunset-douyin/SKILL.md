@@ -1,11 +1,11 @@
 ---
 name: sunset-douyin
-description: "安装、授权并调用 Sunset Douyin CLI（sunset-douyin）：抖音扫码登录、创作指南查询、作品与评论管理，并遵守用户确认与密钥安全边界。"
+description: "安装、授权并调用 Sunset Douyin CLI（sunset-douyin），支持扫码登录、单作品分析、视频与达人搜索、抖音指数和创作指南查询、作品与评论管理。"
 ---
 
 # Sunset Douyin CLI
 
-本 skill 用于操作 `sunset-douyin`：安装/更新 CLI、检查授权、由用户扫码登录、查询抖音指数与创作指南、查看/发布/编辑/删除作品、查看/发布/回复/删除评论。
+使用 `sunset-douyin` 执行用户授权的查询与操作，遵守下方的确认和密钥安全要求。
 
 - 仓库：<https://github.com/gitcore/douyin-cli>
 - 完整命令参考：<https://github.com/gitcore/douyin-cli/blob/main/docs/CLI.md>
@@ -13,7 +13,7 @@ description: "安装、授权并调用 Sunset Douyin CLI（sunset-douyin）：�
 
 ## 适用场景
 
-用户要求安装或调用 `sunset-douyin`，或要求对已授权账号执行：检查授权/续期提示、扫码登录、查询创作指南、列出/发布/编辑/删除视频、列出/发布/回复/删除评论。
+用户要求安装或更新 CLI、检查授权和续期状态、扫码登录、分析自己的作品、搜索视频和达人、查询抖音指数与创作指南，或管理作品和评论。
 
 ## 必须遵守
 
@@ -104,6 +104,34 @@ sunset-douyin guide dates --json
 
 - 作品列表使用 `hasMore`/`nextCursor` 分页；原样传递同一结果中的 `nextCursor`。分页会话可能过期，过期时从第一页重新读取。
 - 创作指南先查询 `domains`、`dates` 和相关榜单，再使用榜单返回的精确领域/关键词/话题/排名。不要把猜测的领域或关键词当成精确值。具体模块及选项见 `docs/CLI.md`。
+
+### 按用户问题选择只读查询
+
+以下命令无需先查询创作指南。将占位符替换为用户指定或查询确认的值，完整保留 ID 字符串。已知目标 ID 可直接查详情。搜索结果有重名且无法确定目标时，请用户选择。
+
+```bash
+# 已登录账号的作品，使用 video list 中的 itemId
+sunset-douyin video analytics '<item-id>' overview --metric completion_rate --json
+sunset-douyin video analytics '<item-id>' traffic --json
+sunset-douyin video analytics '<item-id>' audience --json
+sunset-douyin video analytics '<item-id>' hotwords --json
+
+# 抖音指数中的视频，使用搜索结果 data.items[].itemId
+sunset-douyin video search '<关键词>' --days 7 --json
+sunset-douyin video index '<item-id>' trend --json
+
+# 达人详情使用搜索结果 data.items[].userId，勿传抖音号 awemeId
+sunset-douyin daren search '<关键词>' --limit 10 --json
+sunset-douyin daren detail '<uid>' works --json
+```
+
+- `video analytics` 默认查总览（`overview`）。流量来源和搜索词用 `traffic`，观众画像和涨粉用 `audience`，评论热词用 `hotwords`。仅 `overview` 和 `audience` 接受 `--metric`、`--time-unit day|hour` 和 `--trend-type total|add`。超过 90 天的作品可能缺少趋势和画像，不能按零值解读。
+- `video index` 默认查全部（`all`），可选趋势（`trend`）、表现（`performance`）或人群画像（`portrait`）。按创作指南榜单名次查询时使用 `guide video-analysis --rank`，按视频 ID 查询指数时使用 `video index`。
+- `daren detail` 默认查全部（`all`），可选达人指标（`author`）、作品（`works`）或粉丝画像（`fans`）。`data.fans.offline` 为 `true` 时告知用户平台已下线该分析，切勿推断粉丝数量为零。
+- `video index` 和 `daren detail` 的 `--start-date` 与 `--end-date` 要么同时省略，要么成对提供 `YYYY-MM-DD` 日期。起始日期不得晚于结束日期。
+
+### 写入操作
+
 - 写入命令必须在用户明确确认后执行：
 
   ```bash

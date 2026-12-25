@@ -16,16 +16,85 @@ Signing in to Douyin is a separate `auth login` operation. A perpetual License d
 
 Upgrade the CLI, Index and Browser together. Works and comment commands are self-contained without `video.query` or `--for-comments` / `--manage`. Index binds each License to one private Browser. Multiple machines may share the same reusable Key and account. Only one operation can run at a time. There is no client-side container selector. A page cursor must come from the retained result for the same account, instance, work and parent comment. If the binding or session expires, start at the first page. A timeout or unknown write outcome requires checking the site before deciding whether to submit again.
 
-Command-line client for the `/api/douyin` creator endpoints (`auth`, `guide`, `video`, `comment`).
-The CLI supports QR login, listing works, publishing, editing and deleting videos, and listing, publishing, replying to, and deleting comments.
+Run `sunset-douyin --help` to see all command groups (`license`, `auth`, `guide`, `daren`, `video`, `comment`). For group-specific options, use `sunset-douyin video --help` or `sunset-douyin help daren`.
 
 ## Global Options
 
 Global flags are accepted either before or after command/subcommand names:
 
-- `--base-url <url>` overrides `SUNSET_DOUYIN_API` and the built-in internal address `http://127.0.0.1:5080`. Set `SUNSET_DOUYIN_API` to use a configured service address without passing `--base-url`. Plain HTTP is accepted only with a literal IP address; hostnames require HTTPS. Port `6080` serves the identity service (IDS).
+- `--base-url <url>` overrides `SUNSET_DOUYIN_API` and the built-in default address `http://127.0.0.1:5080`. Plain HTTP is accepted only with a literal IP address. Hostnames require HTTPS.
 - `--json`: Output JSON to `stdout` (stage transitions and QR save path still go to `stderr`)
 - `-h`, `--help`: Show help
+
+## 创作者中心 · 单作品分析
+
+用 `video analytics` 查看已登录账号的作品数据。可从 `video list --json` 选取 `itemId`，已知 ID 时直接查。下文命令中的 `<item-id>` 和 `<uid>` 分别替换为作品 ID 和达人用户 ID。两者均为无前导零的正整数字符串，分别最多 20 位和 24 位。处理 JSON 时请保留字符串，避免长 ID 丢失精度。
+
+```bash
+# 省略标签页时默认返回 overview
+sunset-douyin video analytics '<item-id>' --json
+sunset-douyin video analytics '<item-id>' overview --metric completion_rate --time-unit hour --trend-type add --json
+sunset-douyin video analytics '<item-id>' traffic --json
+sunset-douyin video analytics '<item-id>' audience --metric subscribe_rate --json
+sunset-douyin video analytics '<item-id>' hotwords --json
+```
+
+| 标签页 | 可查看的数据 |
+| --- | --- |
+| `overview` | 流量、粉丝指标和单项指标趋势 |
+| `traffic` | 内容吸引力、参与度、流量来源、搜索词和可用的留存、跳出、点赞曲线 |
+| `audience` | 涨粉、脱粉、负反馈趋势，以及观众画像、兴趣和常搜词 |
+| `hotwords` | 评论热词及排名。读取评论原文用 `comment list` |
+
+只有 `overview` 和 `audience` 接受趋势选项。用 `--time-unit day`（默认）或 `hour` 选择粒度，用 `--trend-type total`（默认累计）或 `add`（新增）选择统计方式。每次用 `--metric` 指定一项指标。
+
+- `overview` 默认查 `view_count`，长文默认查 `long_article_view_count`。其他可选值有 `like_count`、`comment_count`、`share_count`、`favorite_count`、`danmaku_count`、`completion_rate`、`bounce_rate_2s`、`avg_view_second`、`cover_click_rate`、`subscribe_count`、`unsubscribe_count`、`fan_view_proportion`、`show_count`、`image_click_rate`、`image_finish_ratio`、`long_article_avg_view_second`、`long_article_finish_ratio`。
+- `audience` 默认查 `subscribe_count`，也可选 `subscribe_rate`、`unsubscribe_count`、`unsubscribe_rate`、`dislike_count`、`dislike_rate`。
+
+可用数据取决于作品类型和发布时间。作品发布超过 90 天后，总览、流量和观众分析仅展示基础指标。请保留缺失值，避免把缺失的趋势或画像解读为零。
+
+## 抖音指数 · 视频和达人
+
+以下四条命令均为只读，可直接执行，无需先运行 `guide domains` 或 `guide dates`。已知 ID 时可跳过搜索。搜索词需为 1–200 个字符，不含控制字符。
+
+### 视频搜索与指数详情
+
+```bash
+# 按作品 ID、标题或关键词搜索，示例筛选近 7 天的高完播率视频
+sunset-douyin video search '城市漫步' --days 7 --label high-completion --duration 15-60 --json
+
+# 从 data.items[] 中选取 itemId
+sunset-douyin video index '<item-id>' --json
+sunset-douyin video index '<item-id>' trend --start-date '<起始日期>' --end-date '<结束日期>' --json
+sunset-douyin video index '<item-id>' performance --json
+sunset-douyin video index '<item-id>' portrait --json
+```
+
+| `video search` 选项 | 取值 |
+| --- | --- |
+| `--category` | `0`（全部）或 1–10 位的正整数分类 ID |
+| `--days` | `0`（不限）或近 `3`、`7`、`30` 天 |
+| `--label` | `all`、`low-fans-hot`（低粉爆款）、`high-completion`（高完播率）、`high-fans-rise`（高涨粉率）、`high-like`（高点赞率） |
+| `--duration` | `all` 或按秒筛选 `0-15`、`15-60`、`60-120`、`120-180`、`180+` |
+| `--author-id` | 每次传一个达人用户 ID，可重复，最多 10 个 |
+
+`video index` 默认返回全部分区（`all`）。可单独查指数趋势和解读（`trend`）、表现分析（`performance`）或人群画像（`portrait`）。默认使用各自最近可用的最多 7 天。自选日期前可先查看 `data.dateRanges` 中的可用范围。
+
+### 达人搜索与详情
+
+```bash
+sunset-douyin daren search '旅行' --limit 10 --json
+
+# 从 data.items[] 中选取 userId，抖音号 awemeId 不能用作 uid
+sunset-douyin daren detail '<uid>' --json
+sunset-douyin daren detail '<uid>' author --json
+sunset-douyin daren detail '<uid>' works --start-date '<起始日期>' --end-date '<结束日期>' --json
+sunset-douyin daren detail '<uid>' fans --json
+```
+
+`daren search` 默认最多返回 30 条，可用 `--limit` 指定 1–50 条。`daren detail` 默认查询全部分区（`all`）。`author` 包含核心指标、趋势和相似达人，`works` 包含作品平均指标和热门作品，`fans` 提供粉丝画像。当 `data.fans.offline` 为 `true` 时，平台已下线粉丝分析，`dimensions` 为空。
+
+`video index` 和 `daren detail` 都支持自选日期。将两个日期占位符换为 `YYYY-MM-DD` 格式的日期。`--start-date` 和 `--end-date` 必须成对传入，包含首尾两天，起始日期不得晚于结束日期。达人详情的日期范围用于达人趋势和热门作品。
 
 ## 抖音指数 · 创作指南
 
@@ -147,7 +216,7 @@ sunset-douyin comment delete --item-id 7440123456789012345 --comment-id '<commen
 
 ### How remote commands run
 
-The CLI sends requests to the Index HTTP API. Index delegates QR login, video operations, comment operations and all 16 guide queries to the configured Browser Node. The node uses its existing Chromium profile. Polling an operation and fetching its QR image only read that operation. Only `comment list` accepts a caller-supplied `--request-id`.
+QR login, video and creator analytics, guide queries, work management and comment operations use the browser session associated with the selected License. Polling an operation and fetching its QR image only read that operation. Only `comment list` accepts a caller-supplied `--request-id`.
 
 The node shares one deadline across queueing and execution. Only `comment list` reports `received` before it waits for the browser. Other commands can stay at `dispatched` while waiting. A timeout or lost connection can leave a write unconfirmed. Check the corresponding list before attempting another write. Reconnecting does not replay the operation.
 
@@ -202,7 +271,7 @@ All comment commands (`comment list`, `comment publish`, `comment reply`, `comme
 - If the 5-minute creator management tab is not open yet, the Browser Node lazily opens and reuses it.
 - If the target item metadata is not already cached in the active 5-minute tab, the Browser Node resolves it automatically on demand via the creator summarize endpoint.
 - `comment list <item-id>` reads one page of top-level comments. For replies, pass `--parent` with a top-level ID; if that parent was not already cached, the Browser Node resolves it from the top-level comments first. Keep the item and parent unchanged when passing the page's `nextCursor` as `--cursor`.
-- `comment publish` posts one top-level comment on the work.
+- `comment publish` posts one top-level comment on the work. Both `comment publish` and `comment reply` accept `--text` or its alias `--content`.
 - `comment reply` and `comment delete` reuse cached comment ownership when already listed in the active 5-minute tab, or otherwise automatically resolve the target comment/reply from the work's comment pages and fail loudly (`comment-not-found`) if absent. Preserve IDs exactly, including any leading `@`.
 - If an older (>30 day) work lacks `sec_item_id`, the operation fails loudly with `remote-rejected`. Pagination beyond page 1 fails with `pagination-session-expired` if the 5-minute management session has expired.
 

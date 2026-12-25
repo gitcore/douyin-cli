@@ -1,6 +1,6 @@
 # Sunset Douyin CLI (`sunset-douyin`)
 
-用自然语言让 AI 帮你查热门话题、管理抖音作品、整理和回复评论。你也可以直接在终端使用 `sunset-douyin`。
+用自然语言让 AI 帮你分析自己作品的流量和观众、搜索视频和达人、查热门话题，或管理抖音作品和评论。你也可以直接在终端使用 `sunset-douyin`。
 
 ## 用 AI 安装
 
@@ -63,16 +63,29 @@ sunset-douyin license --prompt
 直接使用下列命令；如需使用其他服务地址，可设置 `SUNSET_DOUYIN_API='<地址>'` 或在命令中加 `--base-url '<地址>'`（显式参数优先）。明文 HTTP 只允许 IP 字面量，主机名必须使用 HTTPS。
 
 ```bash
-# 查询作品；发布、编辑、删除需要 --yes，必须先获得用户明确确认
+# 从自己的作品列表中选取 itemId，查看流量来源和搜索词
 sunset-douyin video list --json
-sunset-douyin video publish --video ./work.mp4 --title '新作品' --visibility private --yes --json
+sunset-douyin video analytics '<item-id>' traffic --json
+
+# 在抖音指数搜索视频，用结果中的 itemId 查指数趋势
+sunset-douyin video search '城市漫步' --days 7 --json
+sunset-douyin video index '<item-id>' trend --json
+
+# 搜索达人，用结果中的 userId 查看热门作品
+sunset-douyin daren search '旅行' --limit 10 --json
+sunset-douyin daren detail '<user-id>' works --json
 
 # 查询创作指南
 sunset-douyin guide domains --json
 
 # 读取作品评论
 sunset-douyin comment list '<item-id>' --json
+
+# 发布、编辑、删除需要 --yes，必须先获得用户明确确认
+sunset-douyin video publish --video ./work.mp4 --title '新作品' --visibility private --yes --json
 ```
+
+把尖括号占位符替换为对应的 ID，保留完整数字串。已知 ID 时可直接查询。视频和达人搜索、详情查询都无需先运行 `guide domains`。
 
 写入操作结果不明时，先查看作品/评论列表，不要重复提交。若失败诊断提供截图，保存路径在 stderr 的 JSON `screenshotPath` 字段中。
 
