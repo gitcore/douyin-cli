@@ -191,8 +191,13 @@ sunset-douyin license '<key>'
 sunset-douyin license --prompt
 
 # 1. QR login (saves only the QR PNG atomically with 0600 permissions on Unix)
-sunset-douyin auth login --qr-out ./douyin-qr.png --verification-out ./douyin-verification.png --timeout 120
+sunset-douyin auth login --qr-out ./douyin-qr.png --verification-out ./douyin-verification.png \
+  --operation-out ./douyin-operation.txt --timeout 120
 sunset-douyin auth qr-login --json
+# After the person confirms the verification screenshot:
+sunset-douyin auth verify '<operationId>' --sms --json
+# After the person receives the SMS code (read from stdin, never as an argument):
+printf '%s\n' '<6-digit-code>' | sunset-douyin auth verify '<operationId>' --code-stdin --json
 # Clear Douyin login state inside the browser (closes *.douyin.com tabs, clears cookies and origin storage)
 sunset-douyin auth logout --json
 
@@ -222,7 +227,7 @@ QR login, video and creator analytics, guide queries, work management and commen
 
 The node shares one deadline across queueing and execution. Only `comment list` reports `received` before it waits for the browser. Other commands can stay at `dispatched` while waiting. A timeout or lost connection can leave a write unconfirmed. Check the corresponding list before attempting another write. Reconnecting does not replay the operation.
 
-For `auth login` and `auth qr-login`, `--qr-out` saves only the official QR code image. If Douyin requires identity verification, the page stays open and the operation enters `verification-required`: the CLI writes the latest screenshot of the verification dialog to `--verification-out` (default `./douyin-verification.png`), prints a hint to confirm the verification action or approve the abnormal login under Douyin `设置 → 账号与安全`, and keeps polling. The Node never clicks `接收短信验证码` or any other verification control and never fills the code. The page closes only after authentication succeeds; canceling, QR expiry or total timeout still closes it. `--timeout` controls the QR wait (30..180 seconds); after verification begins the operation keeps an additional 300-second verification grace. Canceling QR login targets the existing operation and bypasses the browser queue. If another operation returns `challenge-required`, stop, run `sunset-douyin auth logout`, then run `sunset-douyin auth login` to complete verification through the login flow; do not retry writes automatically.
+For `auth login` and `auth qr-login`, `--qr-out` saves only the official QR code image. The CLI prints the accepted `Operation ID` to stderr; `--operation-out <path>` also writes it atomically with `0600` permissions (Unix). If Douyin requires identity verification, the page stays open and the operation enters `verification-required`: the CLI writes the latest screenshot of the verification dialog to `--verification-out` (default `./douyin-verification.png`), prints the operation ID and verification commands, and keeps polling. The automatic login flow never clicks verification controls or fills a code. After the person explicitly confirms, run `sunset-douyin auth verify <operationId> --sms [--json]` to click `接收短信验证码` once; after the SMS arrives, pipe the 6-digit ASCII code on standard input to `sunset-douyin auth verify <operationId> --code-stdin [--json]`. The code is never accepted as a command-line argument, echoed, logged, or persisted. Alternatively, approve the abnormal login under Douyin `设置 → 账号与安全`. `auth verify` returns only after the Browser handles the action and fails with HTTP `409` if the login is no longer in `verification-required`. The page closes only after authentication succeeds; canceling, QR expiry or total timeout still closes it. `--timeout` controls the QR wait (30..180 seconds); after verification begins the operation keeps an additional 300-second verification grace. Canceling QR login targets the existing operation and bypasses the browser queue. If another operation returns `challenge-required`, stop, run `sunset-douyin auth logout`, then run `sunset-douyin auth login` to complete verification through the login flow; do not retry writes automatically.
 
 `POST /api/douyin/auth/logout` (`sunset-douyin auth logout [--json]`) clears `*.douyin.com` tabs, cookies, and origin storage (`local_storage`, `session_storage`, `indexeddb`, `cache_storage`) in the dedicated browser without affecting other sites. The operation timeout is 60 seconds.
 

@@ -75,15 +75,22 @@ sunset-douyin license --json
 2. 在后台启动登录，使用新的输出文件：
 
    ```bash
-   sunset-douyin auth login --qr-out './douyin-qr.png' --verification-out './douyin-verification.png' --timeout 180 --json
+   sunset-douyin auth login --qr-out './douyin-qr.png' --verification-out './douyin-verification.png' \
+     --operation-out './douyin-operation.txt' --timeout 180 --json
    ```
 
-3. 等待二维码 PNG 出现后立即展示给用户（文件预览或内嵌图片），提示用户在有效期内用抖音 App 扫码。不要先等命令结束；命令会继续轮询，直到登录成功、超时或取消。
-4. CLI 在 `--qr-out` 写入仅二维码的 PNG（Unix 上以 `0600` 原子写入）。进入验证阶段后，CLI 会持续把只包含验证弹窗的截图写入 `--verification-out`，并把提示和保存路径写到 stderr。使用后或过期后删除二维码文件。
+3. 等待二维码 PNG 出现后立即展示给用户（文件预览或内嵌图片），提示用户在有效期内用抖音 App 扫码。不要先等命令结束；命令会继续轮询，直到登录成功、超时或取消。CLI 会在接受登录时向 stderr 输出 `Operation ID: ...`，并以 `0600` 权限写入 `--operation-out`。
+4. CLI 在 `--qr-out` 写入仅二维码的 PNG（Unix 上以 `0600` 原子写入）。进入验证阶段后，CLI 会持续把只包含验证弹窗的截图写入 `--verification-out`，并把 `operationId`、验证命令和保存路径写到 stderr。使用后或过期后删除二维码和 operation 文件。
 5. 完成后读取 stdout 的 JSON 快照和 stderr 诊断：
    - 成功：按快照中的状态确认，再继续用户的后续任务。
    - `qr-expired`：二维码已过期，停止并清理二维码。等用户重新确认能扫码后再生成，不自动连续重试。
-   - 运行中进入 `verification-required`（不是最终失败）：页面保持打开。立即把最新验证弹窗截图和 CLI 提示交给用户，说明不会自动点击“接收短信验证码”；等待用户确认后再点击所需验证方式，或由用户在抖音 App“设置 → 账号与安全”中查看异常登录并同意。之后继续轮询，直到成功、超时或取消；不要把该阶段当作失败提前终止。
+   - 运行中进入 `verification-required`（不是最终失败）：页面保持打开。立即把最新验证弹窗截图和 CLI 提示交给用户。自动登录流程不会点击验证控件或填写验证码。仅在用户明确确认后，才可调用 `sunset-douyin auth verify '<operationId>' --sms --json` 请求点击一次“接收短信验证码”；用户收到短信后，仅通过标准输入提交 6 位数字验证码（严禁把验证码放进命令行参数、日志、文件或回显）：
+
+     ```bash
+     printf '%s\n' '<6位验证码>' | sunset-douyin auth verify '<operationId>' --code-stdin --json
+     ```
+
+     `auth verify` 只在登录处于 `verification-required` 阶段时执行一次，非验证阶段直接返回 `409`。也可由用户在抖音 App“设置 → 账号与安全”中查看异常登录并同意。之后继续轮询，直到成功、超时或取消；不要把该阶段当作失败提前终止。
    - `challenge-required`（非扫码操作或旧版节点）：立即停止，不要自动重试。先运行 `sunset-douyin auth logout` 登出，再运行 `sunset-douyin auth login` 重新登录并走登录流程完成验证。若 stderr 给出 `screenshotPath`，把截图交给用户查看；截图不代表验证成功。
 
 如需清理浏览器内的抖音登录态，运行：

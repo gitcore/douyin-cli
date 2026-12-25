@@ -51,10 +51,21 @@ sunset-douyin license --prompt
 2. 需要登录抖音时，运行以下命令并用抖音 App 扫码
 
    ```bash
-   sunset-douyin auth login --qr-out ./douyin-qr.png --verification-out ./douyin-verification.png --timeout 180 --json
+   sunset-douyin auth login --qr-out ./douyin-qr.png --verification-out ./douyin-verification.png \
+     --operation-out ./douyin-operation.txt --timeout 180 --json
    ```
 
-   `--qr-out` 只保存官方二维码 PNG。若抖音要求身份验证，页面会保持打开并进入 `verification-required`；CLI 会在验证弹窗变化时更新 `--verification-out`（只包含验证弹窗的截图），并提示用户确认验证方式，或到抖音 App 的“设置 → 账号与安全”中查看异常登录并同意。CLI 和节点不会自动点击“接收短信验证码”等验证控件、不会代填验证码；用户确认后由用户本人或经用户明确要求再操作。认证成功后页面才会关闭；取消、二维码到期或超时仍会清理页面。
+   `--qr-out` 只保存官方二维码 PNG，`--operation-out` 会在接受登录时以 `0600` 原子写入 `operationId`（同时输出到 stderr）。若抖音要求身份验证，页面会保持打开并进入 `verification-required`；CLI 会在验证弹窗变化时更新 `--verification-out`（只包含验证弹窗的截图），并提示 `operationId` 和验证命令。自动登录流程不会点击验证控件、不会代填验证码。用户明确确认后，可显式执行：
+
+   ```bash
+   # 用户确认后请求点击“接收短信验证码”
+   sunset-douyin auth verify '<operationId>' --sms --json
+
+   # 收到短信后通过标准输入提交 6 位验证码（不要写在命令行参数中）
+   printf '%s\n' '<6-digit-code>' | sunset-douyin auth verify '<operationId>' --code-stdin --json
+   ```
+
+   也可到抖音 App 的“设置 → 账号与安全”中查看异常登录并同意。认证成功后页面才会关闭；取消、二维码到期或超时仍会清理页面。
 
    如需清理当前专属 Browser 内抖音域名（`*.douyin.com`）的标签页、Cookie 和源存储（例如遇到 `challenge-required` 后重新登录前）：
 
