@@ -56,6 +56,12 @@ sunset-douyin license --prompt
 
    `--qr-out` 只保存官方二维码 PNG。若抖音要求身份验证，页面会保持打开并进入 `verification-required`；CLI 会在验证弹窗变化时更新 `--verification-out`（只包含验证弹窗的截图），并提示用户确认验证方式，或到抖音 App 的“设置 → 账号与安全”中查看异常登录并同意。CLI 和节点不会自动点击“接收短信验证码”等验证控件、不会代填验证码；用户确认后由用户本人或经用户明确要求再操作。认证成功后页面才会关闭；取消、二维码到期或超时仍会清理页面。
 
+   如需清理当前专属 Browser 内抖音域名（`*.douyin.com`）的标签页、Cookie 和源存储（例如遇到 `challenge-required` 后重新登录前）：
+
+   ```bash
+   sunset-douyin auth logout --json
+   ```
+
 3. 授权和登录完成后，按下方常用命令使用；续期、重新激活和输入规则见 [INSTALL.md](INSTALL.md)。
 
 ## 常用命令
@@ -87,7 +93,7 @@ sunset-douyin video publish --video ./work.mp4 --title '新作品' --visibility 
 
 把尖括号占位符替换为对应的 ID，保留完整数字串。已知 ID 时可直接查询。视频和达人搜索、详情查询都无需先运行 `guide domains`。
 
-写入操作结果不明时，先查看作品/评论列表，不要重复提交。若失败诊断提供截图，保存路径在 stderr 的 JSON `screenshotPath` 字段中。
+写入操作结果不明时，先查看作品/评论列表，不要重复提交。若失败诊断提供截图，保存路径在 stderr 的 JSON `screenshotPath` 字段中。遇到 `challenge-required` 时，请先运行 `sunset-douyin auth logout` 登出，再运行 `sunset-douyin auth login` 重新登录并走登录流程完成验证。
 
 完整命令参考见 [docs/CLI.md](docs/CLI.md)。
 

@@ -10,7 +10,7 @@ The first valid activation provisions the dedicated browser. The CLI sends one `
 
 The CLI stores the Key as plaintext next to the `sunset-douyin` executable as `sunset-douyin-<service-hash>.key` on macOS, Windows and Linux. Install it in a private directory owned by the current user. Windows uses a protected, user-only file ACL. On macOS and Linux, the directory must not be writable by group or others and the file must have mode `0600`. The filename hash is the lowercase SHA-256 digest of the normalized service address. Keep the key file out of shared storage and logs. The former `~/.config/sunset-douyin/licenses/` files are not read automatically. Moving the executable away from its key file or upgrading into a different executable directory requires activating once with the same Key and service URL; activating an already active License does not create another instance.
 
-Signing in to Douyin is a separate `auth login` operation. A perpetual License does not guarantee a permanent Douyin session.
+Signing in to Douyin is a separate `auth login` operation. To clear the Douyin login state inside the browser (recommended before re-logging in after `challenge-required`), run `sunset-douyin auth logout [--json]`. A perpetual License does not guarantee a permanent Douyin session.
 
 ## Hosted browser routing
 
@@ -164,7 +164,7 @@ sunset-douyin guide video-analysis --domain 游戏 --sort like-count --rank 3 --
 
 如果操作返回截图地址，CLI 会使用同一授权自动流式下载一次本次操作的 PNG，单文件上限 16 MiB，下载超时 30 秒且不重试。内容先写入仅本人可读写的同目录临时文件，顺序校验 PNG 结构后原子重命名为 `douyin-failure-<随机值>.png` 并显示绝对路径；任何失败都会删除临时文件。服务端按原授权和 Browser 绑定控制访问，失败后最多保留 5 分钟。本地文件不会随之过期，请用完后自行删除。下载或保存失败不改变原业务错误和退出码，也不会重发业务请求。
 
-评论接口可能只返回错误码，没有可截图的页面。遇到 `challenge-required` 时，截图只能帮助识别提示，不能用于完成验证。扫码登录遇到验证时进入持续的 `verification-required` 阶段而不是立即失败：页面保持打开，CLI 将只包含验证弹窗的截图写入 `--verification-out`（默认 `./douyin-verification.png`），并提示用户确认验证方式，或在抖音 App 的“设置 → 账号与安全”中查看异常登录并同意。CLI 和 Browser 不会自动点击“接收短信验证码”等验证控件、不会代填验证码；用户确认后由用户本人或经用户明确要求再操作。登录成功后页面才关闭，取消、二维码到期和总超时仍会关闭页面。请本人按抖音官方页面或 App 实际显示的提示操作。若没有验证入口，请联系管理员。写入结果不明时，先查看作品或评论列表，避免重复提交。
+评论接口可能只返回错误码，没有可截图的页面。遇到 `challenge-required` 时，请先运行 `sunset-douyin auth logout` 登出，再运行 `sunset-douyin auth login` 重新登录并走登录流程完成验证（截图仅供查看；写操作结果未明时勿重复提交，恢复后先核对列表）。扫码登录遇到验证时进入持续的 `verification-required` 阶段而不是立即失败：页面保持打开，CLI 将只包含验证弹窗的截图写入 `--verification-out`（默认 `./douyin-verification.png`），并提示用户确认验证方式，或在抖音 App 的“设置 → 账号与安全”中查看异常登录并同意。CLI 和 Browser 不会自动点击“接收短信验证码”等验证控件、不会代填验证码；用户确认后由用户本人或经用户明确要求再操作。登录成功后页面才关闭，取消、二维码到期和总超时仍会关闭页面。请本人按抖音官方页面或 App 实际显示的提示操作。若没有验证入口，请联系管理员。写入结果不明时，先查看作品或评论列表，避免重复提交。
 
 ## Exit Codes
 
@@ -193,6 +193,8 @@ sunset-douyin license --prompt
 # 1. QR login (saves only the QR PNG atomically with 0600 permissions on Unix)
 sunset-douyin auth login --qr-out ./douyin-qr.png --verification-out ./douyin-verification.png --timeout 120
 sunset-douyin auth qr-login --json
+# Clear Douyin login state inside the browser (closes *.douyin.com tabs, clears cookies and origin storage)
+sunset-douyin auth logout --json
 
 # 2. List creator works (supports cursor pagination)
 sunset-douyin video list
@@ -220,7 +222,9 @@ QR login, video and creator analytics, guide queries, work management and commen
 
 The node shares one deadline across queueing and execution. Only `comment list` reports `received` before it waits for the browser. Other commands can stay at `dispatched` while waiting. A timeout or lost connection can leave a write unconfirmed. Check the corresponding list before attempting another write. Reconnecting does not replay the operation.
 
-For `auth login` and `auth qr-login`, `--qr-out` saves only the official QR code image. If Douyin requires identity verification, the page stays open and the operation enters `verification-required`: the CLI writes the latest screenshot of the verification dialog to `--verification-out` (default `./douyin-verification.png`), prints a hint to confirm the verification action or approve the abnormal login under Douyin `设置 → 账号与安全`, and keeps polling. The Node never clicks `接收短信验证码` or any other verification control and never fills the code. The page closes only after authentication succeeds; canceling, QR expiry or total timeout still closes it. `--timeout` controls the QR wait (30..180 seconds); after verification begins the operation keeps an additional 300-second verification grace. Canceling QR login targets the existing operation and bypasses the browser queue. If an older Node returns `challenge-required`, stop and let the user complete verification; do not retry automatically.
+For `auth login` and `auth qr-login`, `--qr-out` saves only the official QR code image. If Douyin requires identity verification, the page stays open and the operation enters `verification-required`: the CLI writes the latest screenshot of the verification dialog to `--verification-out` (default `./douyin-verification.png`), prints a hint to confirm the verification action or approve the abnormal login under Douyin `设置 → 账号与安全`, and keeps polling. The Node never clicks `接收短信验证码` or any other verification control and never fills the code. The page closes only after authentication succeeds; canceling, QR expiry or total timeout still closes it. `--timeout` controls the QR wait (30..180 seconds); after verification begins the operation keeps an additional 300-second verification grace. Canceling QR login targets the existing operation and bypasses the browser queue. If another operation returns `challenge-required`, stop, run `sunset-douyin auth logout`, then run `sunset-douyin auth login` to complete verification through the login flow; do not retry writes automatically.
+
+`POST /api/douyin/auth/logout` (`sunset-douyin auth logout [--json]`) clears `*.douyin.com` tabs, cookies, and origin storage (`local_storage`, `session_storage`, `indexeddb`, `cache_storage`) in the dedicated browser without affecting other sites. The operation timeout is 60 seconds.
 
 ### Publish a video
 
