@@ -55,7 +55,7 @@ sunset-douyin license --prompt
      --operation-out ./douyin-operation.txt --timeout 180 --json
    ```
 
-   `--qr-out` 只保存官方二维码 PNG，`--operation-out` 会在接受登录时以 `0600` 原子写入 `operationId`（同时输出到 stderr）。若抖音要求身份验证，页面会保持打开并进入 `verification-required`；CLI 会在验证弹窗变化时更新 `--verification-out`（只包含验证弹窗的截图），并提示 `operationId` 和验证命令。自动登录流程不会点击验证控件、不会代填验证码。用户明确确认后，可显式执行：
+   `--qr-out` 只保存官方二维码 PNG，`--operation-out` 会在接受登录时以 `0600` 原子写入 `operationId`（同时输出到 stderr）。若抖音要求身份验证，页面会保持打开并进入 `verification-required`；CLI 会在验证弹窗变化时更新 `--verification-out`（只包含验证弹窗的截图），并提示 `operationId` 和验证命令。自动登录流程不会自动点击验证控件或填写验证码。用户明确确认后，可请求发送短信；用户可在聊天中直接发来本次一次性 6 位短信验证码，并通过标准输入提交一次：
 
    ```bash
    # 用户确认后请求点击“接收短信验证码”
@@ -118,5 +118,5 @@ sunset-douyin video publish --video ./work.mp4 --title '新作品' --visibility 
 
 - 不打印、复制、提交或上传 LicenseKey、NodeKey、Cookie、二维码内容和会话数据。授权 Key 文件为 `sunset-douyin-<摘要>.key`（macOS 和 Linux 权限为 `0600`，Windows 仅当前用户有权访问），由用户本人保存。
 - 默认不安装到系统目录，不使用 `sudo`；授权文件必须由当前用户可写于可执行文件所在目录。
-- 不代替用户完成抖音的验证码/本人验证，不自动点击“接收短信验证码”等验证控件，不绕过平台限制，不自动重放写入请求。
+- 不自动点击“接收短信验证码”等验证控件，不绕过平台限制，不自动重放写入请求。经用户确认后可触发一次短信发送，用户可在聊天中提供本次一次性 6 位短信验证码并通过 `--code-stdin` 提交一次（不要写入文件、放进命令行参数或回显）。
 - 只操作授权账号和用户明确指定的内容；发布、编辑、回复、删除前必须让用户确认目标、文案和可见性。
