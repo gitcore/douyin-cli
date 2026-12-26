@@ -90,7 +90,8 @@ sunset-douyin license --json
      printf '%s\n' '<6位验证码>' | sunset-douyin auth verify '<operationId>' --code-stdin --json
      ```
 
-     `auth verify` 只在登录处于 `verification-required` 阶段时执行一次，非验证阶段直接返回 `409`。也可由用户在抖音 App“设置 → 账号与安全”中查看异常登录并同意。之后继续轮询，直到成功、超时或取消；不要把该阶段当作失败提前终止。
+     `auth verify` 只在登录处于 `verification-required` 阶段时执行一次，非验证阶段直接返回 `409`。请求发送短信后，等待片刻并检查 `--verification-out` 是否更新为输入验证码页面；若返回 `409 verification-rejected`，说明弹窗未切换到短信输入页，不要假定短信已发送。也可由用户在抖音 App“设置 → 账号与安全”中查看异常登录并同意。之后继续轮询，直到成功、超时或取消；不要把该阶段当作失败提前终止。
+   - **重新登录 / 遇到 `409 operation-in-progress`**：旧登录仍停在验证阶段时，先读取 `./douyin-operation.txt`（或上次 stderr 的 `Operation ID`）并运行 `sunset-douyin auth cancel '<operationId>' --json` 取消旧会话，确认结束后再重新运行 `auth login --operation-out ./douyin-operation.txt`。
    - `challenge-required`（非扫码操作或旧版节点）：立即停止，不要自动重试。先运行 `sunset-douyin auth logout` 登出，再运行 `sunset-douyin auth login` 重新登录并走登录流程完成验证。若 stderr 给出 `screenshotPath`，把截图交给用户查看；截图不代表验证成功。
 
 如需清理浏览器内的抖音登录态，运行：

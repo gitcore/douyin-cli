@@ -63,6 +63,9 @@ sunset-douyin license --prompt
 
    # 收到短信后通过标准输入提交 6 位验证码（不要写在命令行参数中）
    printf '%s\n' '<6-digit-code>' | sunset-douyin auth verify '<operationId>' --code-stdin --json
+
+   # 如需中断旧登录并重新扫码（避免 409 operation-in-progress）
+   sunset-douyin auth cancel '<operationId>' --json
    ```
 
    也可到抖音 App 的“设置 → 账号与安全”中查看异常登录并同意。认证成功后页面才会关闭；取消、二维码到期或超时仍会清理页面。

@@ -198,6 +198,8 @@ sunset-douyin auth qr-login --json
 sunset-douyin auth verify '<operationId>' --sms --json
 # After the person receives the SMS code (read from stdin, never as an argument):
 printf '%s\n' '<6-digit-code>' | sunset-douyin auth verify '<operationId>' --code-stdin --json
+# Cancel an active or stuck login before starting a new one (avoids 409 operation-in-progress):
+sunset-douyin auth cancel '<operationId>' --json
 # Clear Douyin login state inside the browser (closes *.douyin.com tabs, clears cookies and origin storage)
 sunset-douyin auth logout --json
 
