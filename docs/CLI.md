@@ -28,7 +28,7 @@ Global flags are accepted either before or after command/subcommand names:
 
 ## 创作者中心 · 单作品分析
 
-用 `video analytics` 查看已登录账号的作品数据。可从 `video list --json` 选取 `itemId`，已知 ID 时直接查。下文命令中的 `<item-id>` 和 `<uid>` 分别替换为作品 ID 和达人用户 ID。两者均为无前导零的正整数字符串，分别最多 20 位和 24 位。处理 JSON 时请保留字符串，避免长 ID 丢失精度。
+用 `video analytics` 查看已登录账号的作品数据。可从 `video list --json` 选取 `itemId`，已知 ID 时直接查。下文命令中的 `<item-id>` 为无前导零的 1–20 位正整数作品 ID 字符串；`<uid>`（及 `--author-id`）为 `daren search` 返回的原始 `userId` 字符串（1–128 字符，支持纯数字及字母数字/编码 ID）。处理 JSON 时请保留字符串，避免长 ID 丢失精度。
 
 ```bash
 # 省略标签页时默认返回 overview
